@@ -165,14 +165,11 @@ function scatter(l: ReturnType<typeof layoutFor>) {
   return { tufts, pebbles }
 }
 
-/** Which tile a touch at (x, y) means. Standing plants win (front row first), then the diamond under the finger. */
-export function hitTile(l: ReturnType<typeof layoutFor>, cells: Cells, x: number, y: number, pw: number, ph: number): number | null {
-  for (let i = GRID * GRID - 1; i >= 0; i--) {
-    if (!cells[i]) continue
-    const { x: cx, y: cy } = tileCenter(l, Math.floor(i / GRID), i % GRID)
-    const top = cy - ph * (112 / 120) * 0.85
-    if (Math.abs(x - cx) < pw * 0.28 && y > top && y < cy + l.tileH * 0.4) return i
-  }
+/**
+ * Which tile a touch at (x, y) means: the diamond under the finger, nothing else. Plants are drawn tall and overlap the
+ * tiles behind them, so hit-testing them would make the plant in back impossible to tap; the ground never overlaps.
+ */
+export function hitTile(l: ReturnType<typeof layoutFor>, x: number, y: number): number | null {
   let best: number | null = null
   let bestD = 1
   for (let i = 0; i < GRID * GRID; i++) {
@@ -308,11 +305,11 @@ export function GardenGrid({
             return <Burst key={b.key} spec={spec} onDone={(k) => onBurstDone?.(k)} />
           })}
           <Fireflies l={l} dusk={palette.dusk} still={still} />
-          {/* One touch layer for the whole board: a tap on a plant selects its tile, even where it overlaps the tile behind. */}
+          {/* One touch layer for the whole board: a tap picks the ground tile under the finger, whatever is drawn over it. */}
           <Pressable
             onPress={(e) => {
               const { locationX: x, locationY: y } = e.nativeEvent
-              const hit = hitTile(l, cells, x, y, pw, ph)
+              const hit = hitTile(l, x, y)
               if (hit != null) onTile(hit)
             }}
             style={{ position: 'absolute', left: 0, top: 0, width, height: l.height }}

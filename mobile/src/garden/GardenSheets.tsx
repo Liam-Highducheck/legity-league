@@ -127,23 +127,32 @@ export function GoalsContent({
 }: { statuses: AchievementStatus[]; claimed: Set<string>; collecting: boolean; onCollect: (ids: string[]) => void }) {
   const c = useColors()
   const [filter, setFilter] = useState<Filter>('todo')
+  // Goals collected while this sheet is open stay where they were, marked Collected, so nothing jumps; they settle into the
+  // Collected list the next time the sheet opens.
+  const [stuck, setStuck] = useState<Set<string>>(new Set())
+  const collect = (ids: string[]) => {
+    setStuck((prev) => new Set([...prev, ...ids]))
+    onCollect(ids)
+  }
   const frac = (s: AchievementStatus) => (s.progress.target ? s.progress.value / s.progress.target : 0)
-  const ready = statuses.filter((s) => s.progress.done && !claimed.has(s.def.id))
+  const ready = statuses.filter((s) => s.progress.done && (!claimed.has(s.def.id) || stuck.has(s.def.id)))
+  const waiting = ready.filter((s) => !claimed.has(s.def.id)).length
   const rows = useMemo(() => {
-    const list = statuses.filter((s) => (filter === 'done' ? claimed.has(s.def.id) : filter === 'all' ? !(s.progress.done && !claimed.has(s.def.id)) : !s.progress.done && !claimed.has(s.def.id)))
+    const list = statuses.filter((s) => !stuck.has(s.def.id) && (filter === 'done' ? claimed.has(s.def.id) : filter === 'all' ? !(s.progress.done && !claimed.has(s.def.id)) : !s.progress.done && !claimed.has(s.def.id)))
     return list.sort((a, b) => frac(b) - frac(a) || ACHIEVEMENTS.indexOf(a.def) - ACHIEVEMENTS.indexOf(b.def))
-  }, [statuses, claimed, filter])
+  }, [statuses, claimed, filter, stuck])
   const doneCount = statuses.filter((s) => claimed.has(s.def.id)).length
 
   const row = (s: AchievementStatus, isReady: boolean) => {
     const g = s.def.goal
-    const isDone = claimed.has(s.def.id)
+    const isDone = claimed.has(s.def.id) && !isReady
+    const justCollected = isReady && claimed.has(s.def.id)
     const caption = g.kind === 'stat' ? `${s.progress.value} / ${s.progress.target}` : formatProgress(g, s.progress)
     return (
       <View key={s.def.id} style={{ gap: 6, opacity: isDone ? 0.65 : 1 }}>
         <Row between>
           <Row gap={8} style={{ flex: 1 }}>
-            {isDone ? <Check size={16} color={c.accent} /> : isReady ? <Sprout size={16} color={c.gold} /> : <Lock size={14} color={c.muted} />}
+            {isDone || justCollected ? <Check size={16} color={c.accent} /> : isReady ? <Sprout size={16} color={c.gold} /> : <Lock size={14} color={c.muted} />}
             <T bold style={{ flex: 1 }}>{s.def.name}</T>
           </Row>
           {!isDone && !isReady && <T muted small>{caption}</T>}
@@ -152,7 +161,7 @@ export function GoalsContent({
         {!isDone && !isReady && <GrowthMeter fraction={frac(s)} />}
         <Row between style={{ alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}><RewardChips reward={s.def.reward} /></View>
-          {isReady && <Button title="Collect" small icon={Gift} onPress={() => onCollect([s.def.id])} disabled={collecting} />}
+          {isReady && (justCollected ? <Button title="Collected" small variant="secondary" icon={Check} disabled /> : <Button title="Collect" small icon={Gift} onPress={() => collect([s.def.id])} disabled={collecting} />)}
         </Row>
       </View>
     )
@@ -163,10 +172,7 @@ export function GoalsContent({
       <T muted small>{doneCount} of {statuses.length} goals collected.</T>
       {ready.length > 0 && (
         <Card gap={16} style={{ borderColor: c.gold }}>
-          <Row between>
-            <T bold>Ready to collect · {ready.length}</T>
-            {ready.length > 1 && <Button title="Collect all" small icon={Gift} onPress={() => onCollect(ready.map((r) => r.def.id))} disabled={collecting} />}
-          </Row>
+          <T bold>{waiting > 0 ? `Ready to collect · ${waiting}` : 'Collected'}</T>
           {ready.map((s) => row(s, true))}
         </Card>
       )}

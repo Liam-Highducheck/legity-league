@@ -35,8 +35,9 @@ function SheetFrame({ title, right, children, overlay }: { title: string; right?
           </Pressable>
         </View>
       </View>
-      {overlay}
       {children}
+      {/* last, so it draws over the content instead of under it */}
+      {overlay}
     </ScrollView>
   )
 }
