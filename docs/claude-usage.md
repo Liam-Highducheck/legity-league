@@ -14,8 +14,8 @@ the same key as the sleep Shortcut. It runs locally, uses no tokens, and posts a
    ```bash
    cp scripts/claude-usage-statusline.sh ~/.claude/legity-usage.sh && chmod +x ~/.claude/legity-usage.sh
    ```
-3. Create `~/.claude/legity-usage.env` with your key (the one from the Shortcut, or make one under Devices) and the
-   project anon key (shown in the app under Advanced):
+3. Create `~/.claude/legity-usage.env`. In the native app, Me → Devices → **Claude usage** → *Create key for Claude Code* gives you
+   the exact contents to copy. Otherwise use an ingest key and the project anon key (public, in `web/.env.production`):
    ```bash
    LEGITY_TOKEN=ll_...
    LEGITY_ANON_KEY=...

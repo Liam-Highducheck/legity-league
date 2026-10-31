@@ -7,6 +7,9 @@ Personal project: a sleep league for friends. Supabase + Vite/React PWA on GitHu
 - **Native UI (`mobile/`):** state changes (focus, open, pressed, selected) must never change a box's border width, padding or
   size, or the content shifts. Change colours/opacity only, and draw rings with `FocusRing`, as the web uses `outline`.
 - **Releasing the native app:** `docs/mobile-release.md` (EAS builds, TestFlight, OTA updates). New collaborator setup (EAS access, build commands, local testing) is in its "Getting a new maintainer building" section.
+- **Native first:** `mobile/` (iOS + Android) is the priority for anything phone-facing. The Apple Shortcut sync is no longer used: the
+  native app reads Health itself and calls the same ingest RPCs. `docs/shortcut.md`, `ShortcutSetup` and `VITE_SHORTCUT_URL` are
+  legacy; don't extend them. New user-facing features go in the native app first, and the web is a thinner companion.
 - **Routing:** `HashRouter` (GitHub Pages has no SPA fallback); invite links look like `/#/join/CODE`.
 - **Target is an iOS home-screen web app:** 16px+ inputs, safe-area padding, no pinch zoom, no page-level scroll (`#root` scrolls).
 - **Schema changes** go in new files in `supabase/migrations/` (naming below), applied with `supabase db push`. Regenerate types with

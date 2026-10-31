@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, FileUp, HeartPulse, RefreshCw } from 'lucide-react-native'
-import { useRevokeToken, useTokens } from '@legity/data/queries'
+import { Check, FileUp, HeartPulse, KeyRound, RefreshCw } from 'lucide-react-native'
+import { useCreateToken, useRevokeToken, useTokens } from '@legity/data/queries'
 import { confirm } from '../../../../lib/confirm'
 import { manualSync } from '../../../../lib/healthSync'
 import { HEALTH_NAME, IS_ANDROID } from '../../../../lib/health'
@@ -11,7 +11,8 @@ import { setBackgroundSync } from '../../../../background'
 import * as BackgroundTask from 'expo-background-task'
 import { backgroundEnabled, lastSync, onSynced, onSyncing, syncLog, type SyncLogEntry } from '../../../../lib/syncState'
 import { SyncCoverage } from '../../../../components/SyncCoverage'
-import { Button, Card, ErrorText, ListItem, PageHead, Row, Screen, Spinner, T, Toggle } from '../../../../components/ui'
+import { SUPABASE_ANON_KEY } from '../../../../lib/supabase'
+import { Button, Card, CopyButton, ErrorText, ListItem, PageHead, Row, Screen, Spinner, T, Toggle } from '../../../../components/ui'
 import { useColors } from '../../../../lib/theme'
 
 export default function Devices() {
@@ -20,6 +21,8 @@ export default function Devices() {
   const qc = useQueryClient()
   const tokens = useTokens()
   const revoke = useRevokeToken()
+  const createToken = useCreateToken()
+  const [usageEnv, setUsageEnv] = useState<string | null>(null)
   const [busy, setBusy] = useState<'sync' | 'backfill' | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
   const [bg, setBg] = useState(backgroundEnabled)
@@ -110,6 +113,34 @@ export default function Devices() {
       <SyncCoverage backfilling={busy === 'backfill'} onBackfill={() => run('backfill')} />
 
       <Button title="Import from Sleep Cycle" variant="secondary" icon={FileUp} onPress={() => router.push('/me/devices/sleep-cycle')} />
+
+      <Card title="Claude usage" gap={12}>
+        <T muted small>
+          Optional. Shows your weekly Claude usage on your profile, sent from Claude Code on your computer. Make a key for it, copy the
+          settings below into <T bold small>~/.claude/legity-usage.env</T>, then follow docs/claude-usage.md in the repo.
+        </T>
+        {usageEnv ? (
+          <>
+            <View style={{ backgroundColor: c.surface2, borderRadius: 12, padding: 12 }}>
+              <Text selectable style={{ color: c.text, fontFamily: 'Menlo', fontSize: 11 }}>{usageEnv}</Text>
+            </View>
+            <CopyButton text={usageEnv} label="Copy settings" />
+            <T muted small>This key is only shown once. Revoke it under Keys if it leaks.</T>
+          </>
+        ) : (
+          <Button
+            title="Create key for Claude Code"
+            variant="secondary"
+            icon={KeyRound}
+            busy={createToken.isPending}
+            onPress={async () => {
+              const token = await createToken.mutateAsync('Claude Code')
+              setUsageEnv(`LEGITY_TOKEN=${token}\nLEGITY_ANON_KEY=${SUPABASE_ANON_KEY}`)
+            }}
+          />
+        )}
+        <ErrorText error={createToken.error} />
+      </Card>
 
       <Card title="Keys">
         {tokens.isLoading ? (
