@@ -103,16 +103,13 @@ function JoinExisting({ code }: { code: string }) {
 function JoinNew({ code }: { code: string }) {
   const router = useRouter()
   const [mode, setMode] = useState<'signup' | 'signin'>('signup')
-  const [fullName, setFullName] = useState('')
-  const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [checkEmail, setCheckEmail] = useState(false)
 
-  const ready =
-    email.trim() && password.length >= 8 && (mode === 'signin' || (fullName.trim() && displayName.trim()))
+  const ready = email.trim() && password.length >= 8
 
   async function submit() {
     setBusy(true)
@@ -121,7 +118,7 @@ function JoinNew({ code }: { code: string }) {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { invite_code: code, display_name: displayName.trim(), full_name: fullName.trim() } },
+        options: { data: { invite_code: code } },
       })
       setBusy(false)
       if (error) {
@@ -162,17 +159,6 @@ function JoinNew({ code }: { code: string }) {
           { value: 'signin', label: 'I have an account' },
         ]}
       />
-      {mode === 'signup' && (
-        <>
-          <Field label="Your name" value={fullName} onChangeText={setFullName} autoComplete="name" maxLength={80} />
-          <Field
-            label="Display name (what everyone sees)"
-            value={displayName}
-            onChangeText={setDisplayName}
-            maxLength={40}
-          />
-        </>
-      )}
       <Field
         label="Email"
         value={email}

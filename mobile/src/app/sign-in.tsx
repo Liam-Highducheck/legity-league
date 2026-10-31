@@ -10,8 +10,6 @@ export default function SignIn() {
   const router = useRouter()
   const c = useColors()
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
-  const [fullName, setFullName] = useState('')
-  const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -19,7 +17,7 @@ export default function SignIn() {
   const [checkEmail, setCheckEmail] = useState(false)
 
   const signUp = mode === 'signup'
-  const ready = email.trim() && password.length >= (signUp ? 8 : 1) && (!signUp || (fullName.trim() && displayName.trim()))
+  const ready = email.trim() && password.length >= (signUp ? 8 : 1)
 
   async function submit() {
     setBusy(true)
@@ -28,7 +26,6 @@ export default function SignIn() {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { display_name: displayName.trim(), full_name: fullName.trim() } },
       })
       setBusy(false)
       if (error) return setError(error)
@@ -76,17 +73,6 @@ export default function SignIn() {
               { value: 'signup', label: 'Create account' },
             ]}
           />
-          {signUp && (
-            <>
-              <Field label="Your name" value={fullName} onChangeText={setFullName} autoComplete="name" maxLength={80} />
-              <Field
-                label="Display name (what everyone sees)"
-                value={displayName}
-                onChangeText={setDisplayName}
-                maxLength={40}
-              />
-            </>
-          )}
           <Field
             label="Email"
             value={email}
