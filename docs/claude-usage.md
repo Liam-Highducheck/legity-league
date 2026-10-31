@@ -7,7 +7,14 @@ Optional. Your Claude Code status line already receives how much of your weekly 
 Your Claude login never leaves your computer: only the percentage and the moment the week resets are sent, with
 the same key as the sleep Shortcut. It runs locally, uses no tokens, and posts at most once every 5 minutes.
 
-## Set up (once)
+## Easiest: let Claude do it
+
+In the native app: Me → Devices → **Claude usage** → *Create key for Claude Code* → **Copy setup prompt**, then paste it into Claude Code.
+The prompt installs the script, writes your key, edits `~/.claude/settings.json` without losing other settings, and checks the key
+without saving any data (it sends an out-of-range 101% that only a valid key gets as far as rejecting). The prompt contains your key,
+so revoke it under Keys if it ends up somewhere it shouldn't. Source: `packages/core/src/claudeUsageSetup.ts`.
+
+## Set up by hand (once)
 
 1. Install `jq` (`brew install jq`).
 2. Copy the script and make it executable:

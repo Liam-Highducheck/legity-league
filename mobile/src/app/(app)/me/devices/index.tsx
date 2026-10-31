@@ -11,7 +11,8 @@ import { setBackgroundSync } from '../../../../background'
 import * as BackgroundTask from 'expo-background-task'
 import { backgroundEnabled, lastSync, onSynced, onSyncing, syncLog, type SyncLogEntry } from '../../../../lib/syncState'
 import { SyncCoverage } from '../../../../components/SyncCoverage'
-import { SUPABASE_ANON_KEY } from '../../../../lib/supabase'
+import { buildClaudeUsagePrompt } from '@legity/core/claudeUsageSetup'
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../../../lib/supabase'
 import { Button, Card, CopyButton, ErrorText, ListItem, PageHead, Row, Screen, Spinner, T, Toggle } from '../../../../components/ui'
 import { useColors } from '../../../../lib/theme'
 
@@ -22,7 +23,7 @@ export default function Devices() {
   const tokens = useTokens()
   const revoke = useRevokeToken()
   const createToken = useCreateToken()
-  const [usageEnv, setUsageEnv] = useState<string | null>(null)
+  const [usageToken, setUsageToken] = useState<string | null>(null)
   const [busy, setBusy] = useState<'sync' | 'backfill' | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
   const [bg, setBg] = useState(backgroundEnabled)
@@ -116,16 +117,14 @@ export default function Devices() {
 
       <Card title="Claude usage" gap={12}>
         <T muted small>
-          Optional. Shows your weekly Claude usage on your profile, sent from Claude Code on your computer. Make a key for it, copy the
-          settings below into <T bold small>~/.claude/legity-usage.env</T>, then follow docs/claude-usage.md in the repo.
+          Optional. Shows your weekly Claude usage on your profile, sent automatically from Claude Code on your computer. Create a key,
+          copy the setup prompt, and paste it into Claude Code. It does the rest.
         </T>
-        {usageEnv ? (
+        {usageToken ? (
           <>
-            <View style={{ backgroundColor: c.surface2, borderRadius: 12, padding: 12 }}>
-              <Text selectable style={{ color: c.text, fontFamily: 'Menlo', fontSize: 11 }}>{usageEnv}</Text>
-            </View>
-            <CopyButton text={usageEnv} label="Copy settings" />
-            <T muted small>This key is only shown once. Revoke it under Keys if it leaks.</T>
+            <CopyButton text={buildClaudeUsagePrompt({ token: usageToken, anonKey: SUPABASE_ANON_KEY, supabaseUrl: SUPABASE_URL })} label="Copy setup prompt" />
+            <CopyButton text={`LEGITY_TOKEN=${usageToken}\nLEGITY_ANON_KEY=${SUPABASE_ANON_KEY}`} label="Copy just the settings" />
+            <T muted small>The key is only shown once and the prompt contains it. Revoke it under Keys if it leaks.</T>
           </>
         ) : (
           <Button
@@ -133,10 +132,7 @@ export default function Devices() {
             variant="secondary"
             icon={KeyRound}
             busy={createToken.isPending}
-            onPress={async () => {
-              const token = await createToken.mutateAsync('Claude Code')
-              setUsageEnv(`LEGITY_TOKEN=${token}\nLEGITY_ANON_KEY=${SUPABASE_ANON_KEY}`)
-            }}
+            onPress={async () => setUsageToken(await createToken.mutateAsync('Claude Code'))}
           />
         )}
         <ErrorText error={createToken.error} />
