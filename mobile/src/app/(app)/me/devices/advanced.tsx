@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Text, View } from 'react-native'
+import { Share, Text, View } from 'react-native'
 import * as BackgroundTask from 'expo-background-task'
 import * as Clipboard from 'expo-clipboard'
-import { Check, ClipboardCopy } from 'lucide-react-native'
+import { Check, ClipboardCopy, Share2 } from 'lucide-react-native'
 import { useCreateToken, useRevokeToken, useTokens } from '@legity/data/queries'
 import { buildClaudeUsagePrompt } from '@legity/core/claudeUsageSetup'
 import { confirm } from '../../../../lib/confirm'
@@ -18,6 +18,12 @@ export default function Advanced() {
   const createToken = useCreateToken()
   const [usageToken, setUsageToken] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  // the first press makes the key; later presses reuse it so the prompt stays the same
+  const usagePrompt = async () => {
+    const token = usageToken ?? (await createToken.mutateAsync('Claude Code'))
+    setUsageToken(token)
+    return buildClaudeUsagePrompt({ token, anonKey: SUPABASE_ANON_KEY, supabaseUrl: SUPABASE_URL })
+  }
   const [log, setLog] = useState<SyncLogEntry[]>(syncLog)
   const [showLog, setShowLog] = useState(false)
   useEffect(() => {
@@ -37,20 +43,32 @@ export default function Advanced() {
 
       <Card title="Claude usage" gap={12}>
         <T muted small>Show your weekly Claude usage on your profile.</T>
-        <Button
-          title={copied ? 'Copied' : 'Copy prompt'}
-          variant="secondary"
-          icon={copied ? Check : ClipboardCopy}
-          busy={createToken.isPending}
-          onPress={async () => {
-            // the first press makes the key; later presses copy the same prompt again
-            const token = usageToken ?? (await createToken.mutateAsync('Claude Code'))
-            setUsageToken(token)
-            await Clipboard.setStringAsync(buildClaudeUsagePrompt({ token, anonKey: SUPABASE_ANON_KEY, supabaseUrl: SUPABASE_URL }))
-            setCopied(true)
-            setTimeout(() => setCopied(false), 1800)
-          }}
-        />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Button
+              title={copied ? 'Copied' : 'Copy prompt'}
+              variant="secondary"
+              icon={copied ? Check : ClipboardCopy}
+              busy={createToken.isPending}
+              onPress={async () => {
+                await Clipboard.setStringAsync(await usagePrompt())
+                setCopied(true)
+                setTimeout(() => setCopied(false), 1800)
+              }}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              title="Share"
+              variant="secondary"
+              icon={Share2}
+              disabled={createToken.isPending}
+              onPress={async () => {
+                await Share.share({ message: await usagePrompt() })
+              }}
+            />
+          </View>
+        </View>
         <ErrorText error={createToken.error} />
       </Card>
 
