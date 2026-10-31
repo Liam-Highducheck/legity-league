@@ -33,7 +33,7 @@ export interface ClaudeUsageSetup {
 export function buildClaudeUsagePrompt({ token, anonKey, supabaseUrl }: ClaudeUsageSetup): string {
   const fence = '`'.repeat(3)
   return [
-    'Set up the Legity League weekly Claude usage status line on this computer. It sends only my weekly usage percentage and when the week resets to my league, nothing else. Do the steps in order and keep your replies short.',
+    'Set up the Legity League weekly Claude usage status line on this computer. It sends only my weekly usage percentage and when the week resets to my league, nothing else. Do the steps in order and keep your replies short. Editing Claude Code\'s own settings (step 4) is often blocked in auto mode, and so can any other step be. If a step is blocked or denied, do not look for a way around it: carry on with the rest, then end with one fenced bash block per step you could not run, containing the exact command with real values filled in (not placeholders), so I can run it myself in a terminal. Say which step each block is for.',
     '',
     '1. Make sure jq and curl are installed. If jq is missing, tell me the install command (macOS: brew install jq) and ask before running it.',
     '',
@@ -48,7 +48,10 @@ export function buildClaudeUsagePrompt({ token, anonKey, supabaseUrl }: ClaudeUs
     `LEGITY_ANON_KEY=${anonKey}`,
     fence,
     '',
-    '4. In ~/.claude/settings.json set "statusLine" to {"type": "command", "command": "~/.claude/legity-usage.sh"}. Keep every other setting exactly as it is. If a statusLine is already set, do not replace it: show me what it is and ask how I want to combine them.',
+    '4. Add the status line to ~/.claude/settings.json, keeping every other setting. If a statusLine is already set, do not replace it: show me what it is and ask how I want to combine them. If none is set, this command does it:',
+    fence + 'bash',
+    `f=~/.claude/settings.json; [ -f "$f" ] || echo '{}' > "$f"; jq '.statusLine = {"type":"command","command":"~/.claude/legity-usage.sh"}' "$f" > "$f.tmp" && mv "$f.tmp" "$f"`,
+    fence,
     '',
     '5. Check the key without saving any data. Run this and read the reply:',
     fence + 'bash',

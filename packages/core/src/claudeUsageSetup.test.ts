@@ -15,5 +15,7 @@ describe('claude usage setup prompt', () => {
     expect(p).toContain('https://x.supabase.co/rest/v1/rpc/ingest_claude_usage')
     expect(p).toContain('"p_week_pct":101')
     expect(p).toContain('#!/usr/bin/env bash')
+    expect(p).toContain('.statusLine = ')
+    expect(p).toContain('one fenced bash block per step you could not run')
   })
 })

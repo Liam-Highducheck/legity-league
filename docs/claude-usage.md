@@ -10,7 +10,7 @@ the same key as the sleep Shortcut. It runs locally, uses no tokens, and posts a
 ## Easiest: let Claude do it
 
 In the native app: Me → Devices → **Claude usage** → *Create key for Claude Code* → **Copy setup prompt**, then paste it into Claude Code.
-The prompt installs the script, writes your key, edits `~/.claude/settings.json` without losing other settings, and checks the key
+The prompt installs the script, writes your key, edits `~/.claude/settings.json` without losing other settings (if Claude Code's auto mode blocks a step, it hands you the command as a bash block to run yourself), and checks the key
 without saving any data (it sends an out-of-range 101% that only a valid key gets as far as rejecting). The prompt contains your key,
 so revoke it under Keys if it ends up somewhere it shouldn't. Source: `packages/core/src/claudeUsageSetup.ts`.
 
