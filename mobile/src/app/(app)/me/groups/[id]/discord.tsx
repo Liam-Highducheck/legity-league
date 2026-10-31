@@ -58,7 +58,7 @@ export default function DiscordSettings() {
       <Screen>
         {head}
         <Notice>
-          <T small>Discord posting isn&apos;t switched on for this app yet. The database update for it (migration 20261012090003) hasn&apos;t been applied, so ask Liam to run supabase db push.</T>
+          <T small>Discord posting isn&apos;t available right now.</T>
         </Notice>
       </Screen>
     )

@@ -236,7 +236,7 @@ export default function MemberProfile() {
               <T muted small>Share of the weekly Claude limit used, reported by Claude Code while it’s open.</T>
             </>
           ) : (
-            <T muted small>Not connected. Add the Claude Code status line from docs/claude-usage.md in the repo and your weekly usage shows up here on its own.</T>
+            <T muted small>Not connected.</T>
           )}
         </Card>
       )}

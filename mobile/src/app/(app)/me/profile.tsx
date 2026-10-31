@@ -39,7 +39,6 @@ export default function ProfileSettings() {
       ) : (
         <Field label="Timezone" value={currentTz} onChangeText={setTz} autoCapitalize="none" autoCorrect={false} />
       )}
-      <T muted small>Your timezone decides which morning each night counts for, so keep it right when you travel.</T>
       <ErrorText error={update.error} />
       <Button
         title={update.isPending ? 'Saving…' : saved ? 'Saved' : 'Save'}

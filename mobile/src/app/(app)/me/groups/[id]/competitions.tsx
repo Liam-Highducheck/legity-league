@@ -75,7 +75,7 @@ export default function Competitions() {
       <Screen>
         {head}
         <Notice>
-          <T small>Championships aren&apos;t switched on for this app yet. The database update for them (migration 20261012090002) hasn&apos;t been applied, so ask Liam to run supabase db push.</T>
+          <T small>Championships aren&apos;t available right now.</T>
         </Notice>
       </Screen>
     )
