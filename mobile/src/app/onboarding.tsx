@@ -43,6 +43,7 @@ export default function Onboarding() {
   const [i, setI] = useState(readStep)
   const [fullName, setFullName] = useState<string | null>(null)
   const [displayName, setDisplayName] = useState<string | null>(null)
+  const [dragging, setDragging] = useState(false)
   const [bed, setBed] = useState<number | null>(null)
   const [wake, setWake] = useState<number | null>(null)
   const [syncing, setSyncing] = useState(false)
@@ -93,7 +94,7 @@ export default function Onboarding() {
   }
 
   return (
-    <Screen>
+    <Screen scrollEnabled={!dragging}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
         <Pressable onPress={() => go(i - 1)} hitSlop={10} style={{ width: 70, flexDirection: 'row', alignItems: 'center', opacity: i === 0 ? 0 : 1 }} disabled={i === 0} accessibilityLabel="Previous step">
           <ChevronLeft size={22} color={c.accent} style={{ marginLeft: -4 }} />
@@ -133,7 +134,7 @@ export default function Onboarding() {
         <>
           <Text style={{ color: c.text, fontSize: 28, fontWeight: '700', letterSpacing: -0.56 }}>Your sleep schedule</Text>
           <T muted>Drag either end to set when you go to bed and wake up, or drag the middle to move the whole block.</T>
-          <SleepDial bed={bedMin} wake={wakeMin} onChange={(b, w) => { setBed(b); setWake(w) }} />
+          <SleepDial bed={bedMin} wake={wakeMin} onChange={(b, w) => { setBed(b); setWake(w) }} onDragging={setDragging} />
           <ErrorText error={update.error} />
           <Button
             title="Next"

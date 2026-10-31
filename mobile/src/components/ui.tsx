@@ -91,8 +91,11 @@ export function Screen({
   refreshing,
   onRefresh,
   padTop = true,
+  scrollEnabled = true,
 }: {
   children: ReactNode
+  /** false while a child owns the touch (e.g. dragging a dial) so the page doesn't scroll under the finger */
+  scrollEnabled?: boolean
   /** the screen sits above the tab bar */
   tabs?: boolean
   gap?: number
@@ -117,6 +120,7 @@ export function Screen({
     >
       <ScrollView
         style={{ flex: 1 }}
+        scrollEnabled={scrollEnabled}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="never"

@@ -43,11 +43,22 @@ export function formatSpan(min: number) {
  * Bedtime/wake-up picker in the style of Apple's Sleep schedule: drag either end of the arc to change it, or drag the
  * middle to slide the whole block. Snaps to 5 minutes with a haptic tick per step (a firmer one on the hour).
  */
-export function SleepDial({ bed, wake, onChange }: { bed: number; wake: number; onChange: (bed: number, wake: number) => void }) {
+export function SleepDial({
+  bed,
+  wake,
+  onChange,
+  onDragging,
+}: {
+  bed: number
+  wake: number
+  onChange: (bed: number, wake: number) => void
+  /** true while a finger is on the ring: lets the parent freeze page scrolling */
+  onDragging?: (dragging: boolean) => void
+}) {
   const c = useColors()
   const [live, setLive] = useState<DialPart | null>(null)
-  const state = useRef({ bed, wake, onChange })
-  state.current = { bed, wake, onChange }
+  const state = useRef({ bed, wake, onChange, onDragging })
+  state.current = { bed, wake, onChange, onDragging }
   const drag = useRef<{ part: DialPart | null; lastM: number; acc: number; startBed: number; span: number }>({
     part: null,
     lastM: 0,
@@ -73,7 +84,9 @@ export function SleepDial({ bed, wake, onChange }: { bed: number; wake: number; 
     }
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponderCapture: () => true,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
         const { m, r } = at(e)
@@ -82,6 +95,7 @@ export function SleepDial({ bed, wake, onChange }: { bed: number; wake: number; 
         const part = r >= FACE - 4 && r <= C + 8 ? grab(m, s.bed, s.wake, 22) : null
         drag.current = { part, lastM: m, acc: 0, startBed: s.bed, span: mod(s.wake - s.bed) }
         setLive(part)
+        s.onDragging?.(true)
         if (part) void Haptics.selectionAsync()
       },
       onPanResponderMove: (e) => {
@@ -98,8 +112,14 @@ export function SleepDial({ bed, wake, onChange }: { bed: number; wake: number; 
         }
         d.lastM = m
       },
-      onPanResponderRelease: () => setLive(null),
-      onPanResponderTerminate: () => setLive(null),
+      onPanResponderRelease: () => {
+        setLive(null)
+        state.current.onDragging?.(false)
+      },
+      onPanResponderTerminate: () => {
+        setLive(null)
+        state.current.onDragging?.(false)
+      },
     })
   }, [])
 
@@ -111,7 +131,8 @@ export function SleepDial({ bed, wake, onChange }: { bed: number; wake: number; 
   // hatch marks along the arc, every 10 minutes
   const hatch = useMemo(() => {
     let d = ''
-    for (let t = 10; t < span - 5; t += 10) {
+    // stay clear of the icons in the rounded ends (about 45 minutes of arc each)
+    for (let t = 50; t <= span - 50; t += 10) {
       const m = bed + t
       const a = pt(m, R - 15)
       const b = pt(m, R + 15)
