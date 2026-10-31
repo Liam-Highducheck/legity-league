@@ -9,6 +9,7 @@ import { useAuth } from '@legity/data/auth'
 import { useProfile, useUpdateProfile } from '@legity/data/queries'
 import { manualSync } from '../lib/healthSync'
 import { confirm } from '../lib/confirm'
+import { supabase } from '../lib/supabase'
 import { HEALTH_NAME } from '../lib/health'
 import { PROFILE_SOURCE } from '../lib/healthSource'
 import { SleepDial } from '../components/SleepDial'
@@ -87,9 +88,15 @@ export default function Onboarding() {
     setSyncError(null)
     setSyncMsg(null)
     try {
-      const { segments } = await manualSync(14, 'onboarding')
+      await manualSync(14, 'onboarding')
       setConnected(true)
-      setSyncMsg(segments === 0 ? `Connected, but ${HEALTH_NAME} has no recent sleep yet.` : `Synced ${segments} sleep records.`)
+      // report nights, not raw sleep records (one night is many records)
+      const { count } = await supabase
+        .from('sleep_nights')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', session?.user.id ?? '')
+      const nights = count ?? 0
+      setSyncMsg(nights === 0 ? `Connected, but ${HEALTH_NAME} has no recent sleep yet.` : `Synced ${nights} ${nights === 1 ? 'night' : 'nights'}.`)
     } catch (e) {
       setSyncError(e)
     } finally {
