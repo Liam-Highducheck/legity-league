@@ -10,6 +10,11 @@ Personal project: a sleep league for friends. Supabase + Vite/React PWA on GitHu
 - **Native first:** `mobile/` (iOS + Android) is the priority for anything phone-facing. The Apple Shortcut sync is no longer used: the
   native app reads Health itself and calls the same ingest RPCs. `docs/shortcut.md`, `ShortcutSetup` and `VITE_SHORTCUT_URL` are
   legacy; don't extend them. New user-facing features go in the native app first, and the web is a thinner companion.
+- **UI copy (native first):** a screen should explain itself through its layout and labels, not paragraphs. Don't describe what a
+  button, toggle or card obviously does ("Sync in the background" needs no caption), don't mention implementation details or legacy
+  tools (Shortcut, keys, tokens) outside the screen that owns them, and don't show data nobody acts on (last-sync timestamps). Keep one job
+  per card and put each explanation on the card it belongs to. Rarely used or technical things (API keys, logs, usage setup) go
+  one level deeper under an "Advanced" row. Add a line of help only for something genuinely surprising or irreversible.
 - **Routing:** `HashRouter` (GitHub Pages has no SPA fallback); invite links look like `/#/join/CODE`.
 - **Target is an iOS home-screen web app:** 16px+ inputs, safe-area padding, no pinch zoom, no page-level scroll (`#root` scrolls).
 - **Schema changes** go in new files in `supabase/migrations/` (naming below), applied with `supabase db push`. Regenerate types with

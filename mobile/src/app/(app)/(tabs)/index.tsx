@@ -152,11 +152,10 @@ export default function Today() {
       {latest && daysSince(latest.night_date, today) > 5 && (
         <Notice>
           <T small>
-            Your last synced night was <T small bold>{daysSince(latest.night_date, today)} days ago</T>. Catch up with Backfill to
-            recover the nights in between.
+            Your last synced night was <T small bold>{daysSince(latest.night_date, today)} days ago</T>.
           </T>
           <Row>
-            <Button title="Run Backfill" small icon={DatabaseBackup} busy={syncing === 'backfill'} onPress={() => sync('backfill')} />
+            <Button title="Import sleep history" small icon={DatabaseBackup} busy={syncing === 'backfill'} onPress={() => sync('backfill')} />
             <Button title="Details" small variant="secondary" onPress={() => router.push('/me/devices')} />
           </Row>
         </Notice>
