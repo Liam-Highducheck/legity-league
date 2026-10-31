@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View, useWindowDimensions } from 'react-native'
 import { useRouter } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronLeft, HeartPulse } from 'lucide-react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { hhmm } from '@legity/core/format'
 import { useAuth } from '@legity/data/auth'
 import { useProfile, useUpdateProfile } from '@legity/data/queries'
 import { manualSync } from '../lib/healthSync'
+import { confirm } from '../lib/confirm'
 import { HEALTH_NAME } from '../lib/health'
 import { PROFILE_SOURCE } from '../lib/healthSource'
 import { SleepDial } from '../components/SleepDial'
@@ -37,6 +39,8 @@ export default function Onboarding() {
   const router = useRouter()
   const c = useColors()
   const qc = useQueryClient()
+  const insets = useSafeAreaInsets()
+  const { height } = useWindowDimensions()
   const profile = useProfile()
   const { session } = useAuth()
   const update = useUpdateProfile()
@@ -152,27 +156,43 @@ export default function Onboarding() {
       )}
 
       {step === 'connect' && !connected && (
-        <View style={{ minHeight: 520, justifyContent: 'center', alignItems: 'center', gap: 18 }}>
-          <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <HeartPulse size={40} color={c.accent} strokeWidth={1.8} />
+        // fills the screen so "Skip for now" sits at the very bottom; the content is nudged below centre because the
+        // page header above it makes true centre look too high
+        <View style={{ minHeight: height - insets.top - insets.bottom - 80 }}>
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 18, paddingTop: 56 }}>
+            <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <HeartPulse size={40} color={c.accent} strokeWidth={1.8} />
+            </View>
+            <Text style={{ color: c.text, fontSize: 28, fontWeight: '700', letterSpacing: -0.56, textAlign: 'center' }}>Connect your sleep</Text>
+            <T muted style={{ textAlign: 'center' }}>
+              Legity League reads your sleep from {HEALTH_NAME} to score your nights. Only sleep is read, and nothing is ever written back.
+            </T>
+            <View style={{ alignSelf: 'stretch', gap: 10 }}>
+              <Button title={syncing ? 'Connecting…' : `Connect ${HEALTH_NAME}`} busy={syncing} onPress={connect} />
+              <ErrorText error={syncError} />
+            </View>
           </View>
-          <Text style={{ color: c.text, fontSize: 28, fontWeight: '700', letterSpacing: -0.56, textAlign: 'center' }}>Connect your sleep</Text>
-          <T muted style={{ textAlign: 'center' }}>
-            Legity League reads your sleep from {HEALTH_NAME} to score your nights. Only sleep is read, and nothing is ever written back.
-          </T>
-          <View style={{ alignSelf: 'stretch', gap: 10 }}>
-            <Button title={syncing ? 'Connecting…' : `Connect ${HEALTH_NAME}`} busy={syncing} onPress={connect} />
-            <ErrorText error={syncError} />
-          </View>
+          <Pressable
+            onPress={async () => {
+              const ok = await confirm(
+                'Skip for now?',
+                `Without ${HEALTH_NAME}, none of your nights can be scored or ranked. You can connect any time in Me → Devices & auto-sync.`,
+                'Skip',
+                false,
+              )
+              if (ok) await finish()
+            }}
+            disabled={update.isPending || syncing}
+            hitSlop={12}
+            style={{ alignItems: 'center', paddingVertical: 12 }}
+            accessibilityRole="button"
+          >
+            <Text style={{ color: c.muted, fontSize: 15 }}>Skip for now</Text>
+          </Pressable>
         </View>
       )}
-      {step === 'connect' && !connected && (
-        <Pressable onPress={finish} disabled={update.isPending || syncing} hitSlop={12} style={{ alignItems: 'center', paddingVertical: 8 }} accessibilityRole="button">
-          <Text style={{ color: c.muted, fontSize: 15 }}>Skip for now</Text>
-        </Pressable>
-      )}
       {step === 'connect' && connected && (
-        <View style={{ minHeight: 520, justifyContent: 'center', alignItems: 'center', gap: 18 }}>
+        <View style={{ minHeight: height - insets.top - insets.bottom - 80, justifyContent: 'center', alignItems: 'center', gap: 18, paddingTop: 56 }}>
           <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
             <Check size={44} color={c.teal} strokeWidth={2.4} />
           </View>
