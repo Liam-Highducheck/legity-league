@@ -16,6 +16,9 @@ import { SleepDial } from '../components/SleepDial'
 import { Button, ErrorText, Field, Screen, Spinner, T } from '../components/ui'
 import { useColors } from '../lib/theme'
 
+/** One narrow column for the connect and success screens, so the icon, text and button share a width. */
+const COLUMN = { width: '100%', maxWidth: 320, alignItems: 'center', gap: 18 } as const
+
 type Step = 'you' | 'sleep' | 'connect'
 const STEPS: Step[] = ['you', 'sleep', 'connect']
 
@@ -163,10 +166,11 @@ export default function Onboarding() {
       )}
 
       {step === 'connect' && !connected && (
-        // fills the screen so "Skip for now" sits at the very bottom; the content is nudged below centre because the
-        // page header above it makes true centre look too high
+        // fills the screen so "Skip for now" sits at the very bottom; centring in the space under the header already
+        // lands a little below the screen's centre, which is where it looks centred
         <View style={{ minHeight: height - insets.top - insets.bottom - 80 }}>
-          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 18, paddingTop: 56 }}>
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+            <View style={COLUMN}>
             <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
               <HeartPulse size={40} color={c.accent} strokeWidth={1.8} />
             </View>
@@ -177,6 +181,7 @@ export default function Onboarding() {
             <View style={{ alignSelf: 'stretch', gap: 10 }}>
               <Button title={syncing ? 'Connecting…' : `Connect ${HEALTH_NAME}`} busy={syncing} onPress={connect} />
               <ErrorText error={syncError} />
+            </View>
             </View>
           </View>
           <Pressable
@@ -199,7 +204,8 @@ export default function Onboarding() {
         </View>
       )}
       {step === 'connect' && connected && (
-        <View style={{ minHeight: height - insets.top - insets.bottom - 80, justifyContent: 'center', alignItems: 'center', gap: 18, paddingTop: 56 }}>
+        <View style={{ minHeight: height - insets.top - insets.bottom - 80, justifyContent: 'center', alignItems: 'center' }}>
+          <View style={COLUMN}>
           <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
             <Check size={44} color={c.teal} strokeWidth={2.4} />
           </View>
@@ -208,6 +214,7 @@ export default function Onboarding() {
           <View style={{ alignSelf: 'stretch', gap: 10 }}>
             <ErrorText error={update.error} />
             <Button title={update.isPending ? 'Starting…' : 'Get started'} busy={update.isPending} onPress={finish} />
+          </View>
           </View>
         </View>
       )}
