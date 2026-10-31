@@ -3,11 +3,11 @@ import { Text, View } from 'react-native'
 import { Trophy } from 'lucide-react-native'
 import { useCreateGroup, useJoinGroup } from '@legity/data/queries'
 import { useGroup } from '@legity/data/group'
-import { supabase } from '../lib/supabase'
-import { Button, Card, ErrorText, Field, Screen, T } from './ui'
+import { Button, Card, ErrorText, Field, T } from './ui'
 import { useColors } from '../lib/theme'
 
-export function NoGroup() {
+/** Shown wherever a league is needed and the user isn't in one yet (League tab, empty states). */
+export function FindLeague() {
   const c = useColors()
   const create = useCreateGroup()
   const join = useJoinGroup()
@@ -16,11 +16,13 @@ export function NoGroup() {
   const [code, setCode] = useState('')
 
   return (
-    <Screen>
+    <>
       <View style={{ alignItems: 'center', gap: 6, marginTop: 24 }}>
         <Trophy size={44} color={c.gold} strokeWidth={1.6} />
         <Text style={{ color: c.text, fontSize: 28, fontWeight: '700', letterSpacing: -0.5 }}>Find your league</Text>
-        <T muted style={{ textAlign: 'center' }}>A group is where you and your friends compete. Join one or start your own.</T>
+        <T muted style={{ textAlign: 'center' }}>
+          A league is where you and your friends compete on sleep. Join one with an invite code, or start your own and invite people.
+        </T>
       </View>
 
       <Card title="Join with a code" gap={14}>
@@ -34,13 +36,15 @@ export function NoGroup() {
         />
       </Card>
 
-      <Card title="Start a group" gap={14}>
-        <Field value={name} onChangeText={setName} placeholder="Group name" maxLength={60} />
+      <Card title="Start a league" gap={14}>
+        <Field value={name} onChangeText={setName} placeholder="League name" maxLength={60} />
         <ErrorText error={create.error} />
-        <Button title="Create group" busy={create.isPending} disabled={!name.trim()} onPress={async () => setGroupId(await create.mutateAsync(name))} />
+        <Button title="Create league" busy={create.isPending} disabled={!name.trim()} onPress={async () => setGroupId(await create.mutateAsync(name))} />
       </Card>
 
-      <Button title="Sign out" variant="secondary" onPress={() => supabase.auth.signOut()} />
-    </Screen>
+      <T muted small style={{ textAlign: 'center' }}>
+        Your own sleep, trends and garden work without a league.
+      </T>
+    </>
   )
 }

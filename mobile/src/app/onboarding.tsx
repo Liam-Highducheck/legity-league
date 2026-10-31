@@ -166,9 +166,10 @@ export default function Onboarding() {
             {syncMsg && <T small color={c.teal}>{syncMsg}</T>}
             <ErrorText error={syncError} />
           </Card>
-          <T muted small>Sleep is only counted when it comes from {HEALTH_NAME}, so connecting is required to finish setup.</T>
+          <T muted small>Sleep is only counted when it comes from {HEALTH_NAME}. You can skip this and connect later in Me → Devices & auto-sync.</T>
           <ErrorText error={update.error} />
           <Button title={update.isPending ? 'Finishing…' : 'Finish setup'} busy={update.isPending} disabled={!connected} onPress={finish} />
+          {!connected && <Button title="Skip for now" variant="secondary" disabled={update.isPending} onPress={finish} />}
           <Button title="Sign out" variant="secondary" onPress={() => supabase.auth.signOut()} />
         </>
       )}

@@ -16,6 +16,11 @@ export default function Groups() {
   return (
     <Screen>
       <PageHead title="Groups" back />
+      {groups.length === 0 && (
+        <Card>
+          <T muted>You&apos;re not in a group yet. Join one with an invite code, or start your own below.</T>
+        </Card>
+      )}
       <Card flush>
         <View>
           {groups.map((g, i) => (
@@ -29,7 +34,7 @@ export default function Groups() {
         </View>
       </Card>
 
-      <Card title="Join another group" gap={14}>
+      <Card title={groups.length ? 'Join another group' : 'Join a group'} gap={14}>
         <Field value={code} onChangeText={(t) => setCode(t.toUpperCase())} placeholder="Invite code" autoCapitalize="characters" autoCorrect={false} />
         <ErrorText error={join.error} />
         <Button

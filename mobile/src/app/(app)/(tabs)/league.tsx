@@ -28,6 +28,7 @@ import { useUserId } from '@legity/data/auth'
 import { BlackoutCard } from '../../../components/BlackoutCard'
 import { GroupSwitcher } from '../../../components/GroupSwitcher'
 import { DayDots } from '../../../components/DayDots'
+import { FindLeague } from '../../../components/FindLeague'
 import { PodiumCard } from '../../../components/PodiumCard'
 import { Avatar, Card, DateField, IconButton, ListItem, PageHead, Rank, Row, Screen, Segmented, Spinner, T, Value } from '../../../components/ui'
 import { useColors } from '../../../lib/theme'
@@ -100,6 +101,15 @@ export default function League() {
     return (
       <Screen tabs>
         <Spinner />
+      </Screen>
+    )
+  }
+
+  if (!group) {
+    return (
+      <Screen tabs>
+        <PageHead title="League" />
+        <FindLeague />
       </Screen>
     )
   }

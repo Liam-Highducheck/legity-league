@@ -167,6 +167,18 @@ check('usage: far-future reset rejected', ok2, msg2)
 check('usage: no direct client writes', ok2, msg2)
 check('usage: groupmate can read', (await as(2, () => db.query(`select 1 from public.claude_usage_weeks where user_id='${u(1)}'`))).rows.length === 2)
 
+
+// ---------- open signup ----------
+await db.exec('alter table auth.users enable trigger on_auth_user_created')
+const NEW = '00000000-0000-0000-0000-0000000000a1'
+await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('${NEW}', 'new@x.test', '{"display_name":"Newbie","full_name":"New Person"}')`)
+const np = (await db.query(`select display_name, full_name from public.profiles where id='${NEW}'`)).rows
+check('signup: no invite code creates a profile', np.length === 1 && np[0].display_name === 'Newbie' && np[0].full_name === 'New Person', JSON.stringify(np))
+check('signup: no invite code means no group', (await db.query(`select 1 from public.group_members where user_id='${NEW}'`)).rows.length === 0)
+let badSignup = 'did not throw'
+try { await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000a2', 'bad@x.test', '{"invite_code":"NOTACODE123"}')`) } catch (e) { badSignup = e.message }
+check('signup: an invalid invite code still fails', badSignup !== 'did not throw', badSignup)
+
 await runGarden({ db, u, check, as, throws })
 
 console.log(`\n${pass} passed, ${fail} failed`)

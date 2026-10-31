@@ -82,7 +82,7 @@ export default function Trends() {
   const today = todayISO(profile.data?.timezone)
   const mine = useMyNights()
   const groupNights = useGroupNights(group?.id)
-  const showGroup = !blackout.active && blackout.ready
+  const showGroup = !!group && !blackout.active && blackout.ready
 
   const nights = mine.data
   const firstNight = nights?.[0]?.night_date ?? addDays(today, -29)

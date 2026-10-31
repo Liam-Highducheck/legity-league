@@ -2,10 +2,9 @@ import { Redirect, Stack } from 'expo-router'
 import { GroupProvider } from '@legity/data/group'
 import { useMyGroups, useProfile } from '@legity/data/queries'
 import { Centered, ErrorText, HeaderContext, Spinner } from '../../components/ui'
-import { NoGroup } from '../../components/NoGroup'
 import { useColors } from '../../lib/theme'
 
-/** Main app: needs finished onboarding and at least one group (the web app's AppShell). */
+/** Main app: needs finished onboarding. A group is optional: league screens show a join/create empty state without one. */
 function Gate() {
   const profile = useProfile()
   const groups = useMyGroups()
@@ -26,7 +25,6 @@ function Gate() {
     )
   }
   if (!profile.data.onboarded_at) return <Redirect href="/onboarding" />
-  if ((groups.data ?? []).length === 0) return <NoGroup />
 
   // Pushed screens get a native header with a Back button that stays pinned while the content scrolls.
   return (

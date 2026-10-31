@@ -164,7 +164,12 @@ export default function Today() {
 
       {latest && <SleepScoreCard night={latest} history={nights} timezone={tz ?? 'UTC'} />}
 
-      {blackout.active ? (
+      {!group ? (
+        <Card title="Compete with friends" gap={10}>
+          <T muted>Join a league with an invite code, or start your own, to see rankings and records.</T>
+          <Button title="Find your league" onPress={() => router.push('/league')} />
+        </Card>
+      ) : blackout.active ? (
         <BlackoutCard state={blackout} />
       ) : (
         <>
