@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import * as BackgroundTask from 'expo-background-task'
-import { KeyRound } from 'lucide-react-native'
+import * as Clipboard from 'expo-clipboard'
+import { Check, ClipboardCopy } from 'lucide-react-native'
 import { useCreateToken, useRevokeToken, useTokens } from '@legity/data/queries'
 import { buildClaudeUsagePrompt } from '@legity/core/claudeUsageSetup'
 import { confirm } from '../../../../lib/confirm'
 import { onSynced, onSyncing, syncLog, type SyncLogEntry } from '../../../../lib/syncState'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../../../../lib/supabase'
-import { Button, Card, CopyButton, ErrorText, ListItem, PageHead, Screen, Spinner, T } from '../../../../components/ui'
+import { Button, Card, ErrorText, ListItem, PageHead, Screen, Spinner, T } from '../../../../components/ui'
 import { useColors } from '../../../../lib/theme'
 
 export default function Advanced() {
@@ -16,6 +17,7 @@ export default function Advanced() {
   const revoke = useRevokeToken()
   const createToken = useCreateToken()
   const [usageToken, setUsageToken] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
   const [log, setLog] = useState<SyncLogEntry[]>(syncLog)
   const [showLog, setShowLog] = useState(false)
   useEffect(() => {
@@ -34,21 +36,21 @@ export default function Advanced() {
       <PageHead title="Advanced" back />
 
       <Card title="Claude usage" gap={12}>
-        {usageToken ? (
-          <>
-            <CopyButton text={buildClaudeUsagePrompt({ token: usageToken, anonKey: SUPABASE_ANON_KEY, supabaseUrl: SUPABASE_URL })} label="Copy setup prompt" />
-            <CopyButton text={`LEGITY_TOKEN=${usageToken}\nLEGITY_ANON_KEY=${SUPABASE_ANON_KEY}`} label="Copy just the settings" />
-            <T muted small>Shown once. Revoke it under Keys if it leaks.</T>
-          </>
-        ) : (
-          <Button
-            title="Create key for Claude Code"
-            variant="secondary"
-            icon={KeyRound}
-            busy={createToken.isPending}
-            onPress={async () => setUsageToken(await createToken.mutateAsync('Claude Code'))}
-          />
-        )}
+        <T muted small>Show your weekly Claude usage on your profile.</T>
+        <Button
+          title={copied ? 'Copied' : 'Copy prompt'}
+          variant="secondary"
+          icon={copied ? Check : ClipboardCopy}
+          busy={createToken.isPending}
+          onPress={async () => {
+            // the first press makes the key; later presses copy the same prompt again
+            const token = usageToken ?? (await createToken.mutateAsync('Claude Code'))
+            setUsageToken(token)
+            await Clipboard.setStringAsync(buildClaudeUsagePrompt({ token, anonKey: SUPABASE_ANON_KEY, supabaseUrl: SUPABASE_URL }))
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1800)
+          }}
+        />
         <ErrorText error={createToken.error} />
       </Card>
 
