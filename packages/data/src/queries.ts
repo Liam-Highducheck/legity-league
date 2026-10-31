@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from './client'
 import { useUserId } from './auth'
 import type { ForcedBlackout } from '@legity/core/blackout'
+import type { UsageWeek } from '@legity/core/claudeUsage'
 import { addDays } from '@legity/core/dates'
 import { SCORE_HISTORY_DAYS, scoreNights } from '@legity/core/score'
 import { NIGHT_COLUMNS, NIGHT_COLUMNS_BASE } from '@legity/core/league/columns'
@@ -347,4 +348,19 @@ export function useRevokeToken() {
     async (id: string) => unwrap(await supabase.rpc('revoke_ingest_token', { p_token_id: id })),
     [['tokens']],
   )
+}
+
+// ---- claude usage -------------------------------------------------------------
+
+/** One person's weekly Claude usage windows (empty if they never connected Claude Code). */
+export function useClaudeUsage(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['claude_usage', userId],
+    enabled: !!userId,
+    queryFn: async (): Promise<UsageWeek[]> =>
+      unwrap(await supabase.from('claude_usage_weeks').select('week_ends_at, pct').eq('user_id', userId!)).map((r) => ({
+        week_ends_at: r.week_ends_at,
+        pct: Number(r.pct),
+      })),
+  })
 }

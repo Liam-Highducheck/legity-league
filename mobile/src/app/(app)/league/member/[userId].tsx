@@ -16,7 +16,8 @@ import { useUserId } from '@legity/data/auth'
 import { useGroup } from '@legity/data/group'
 import { useLeagueReport } from '@legity/data/league'
 import { useGardenPlants } from '@legity/data/garden'
-import { useGroupNights, useRoster } from '@legity/data/queries'
+import { useClaudeUsage, useGroupNights, useRoster } from '@legity/data/queries'
+import { formatUsagePct, summarizeUsage } from '@legity/core/claudeUsage'
 import { Avatar, Button, Card, Chip, Chips, ErrorText, ListItem, PageHead, Row, Screen, Segmented, Spinner, T, Value } from '../../../../components/ui'
 import { BarChart, type BarPoint } from '../../../../components/BarChart'
 import { GardenShowcase } from '../../../../garden/GardenShowcase'
@@ -50,6 +51,7 @@ export default function MemberProfile() {
   const nightsQuery = useGroupNights(group?.id)
   const { base, report, isLoading, error } = useLeagueReport(group?.id)
   const gardenQuery = useGardenPlants(userId)
+  const usageQuery = useClaudeUsage(userId)
   const [days, setDays] = useState(30)
   const [metric, setMetric] = useState<Metric>('duration')
   const [open, setOpen] = useState<{ kind: PodiumKind; metric: Metric } | null>(null)
@@ -88,6 +90,8 @@ export default function MemberProfile() {
 
   const userRecords = report.records.byUser.get(userId)
   const categories = new Map(report.records.categories.map((cat) => [cat.category.key, cat]))
+  const usage = summarizeUsage(usageQuery.data ?? [])
+  const hasUsage = (usageQuery.data ?? []).length > 0
   const isAdmin = group.role === 'owner' || group.role === 'admin'
 
   return (
@@ -216,6 +220,26 @@ export default function MemberProfile() {
           <T muted small>No records held right now.</T>
         )}
       </Card>
+
+      {(hasUsage || userId === me) && (
+        <Card title="Claude usage" gap={12}>
+          {hasUsage ? (
+            <>
+              <Row>
+                <StatCard label="This week" value={usage.current ? formatUsagePct(usage.current.pct) : '—'} />
+                <StatCard label="Last week" value={usage.lastWeek ? formatUsagePct(usage.lastWeek.pct) : '—'} />
+              </Row>
+              <Row>
+                <StatCard label="4-week avg" value={usage.avg4 ? formatUsagePct(usage.avg4.value) : '—'} />
+                <StatCard label="Lifetime avg" value={usage.lifetime ? formatUsagePct(usage.lifetime.value) : '—'} />
+              </Row>
+              <T muted small>Share of the weekly Claude limit used, reported by Claude Code while it’s open.</T>
+            </>
+          ) : (
+            <T muted small>Not connected. Add the Claude Code status line from docs/claude-usage.md in the repo and your weekly usage shows up here on its own.</T>
+          )}
+        </Card>
+      )}
 
       <Segmented value={days} onChange={setDays} options={[{ value: 30, label: '30 days' }, { value: 90, label: '90 days' }]} />
       <Segmented value={metric} onChange={setMetric} options={PODIUM_METRICS.map((m) => ({ value: m, label: METRIC_LABELS[m] }))} />

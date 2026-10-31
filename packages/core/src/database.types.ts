@@ -32,6 +32,35 @@ export type Database = {
         }
         Relationships: []
       }
+      claude_usage_weeks: {
+        Row: {
+          pct: number
+          updated_at: string
+          user_id: string
+          week_ends_at: string
+        }
+        Insert: {
+          pct: number
+          updated_at?: string
+          user_id: string
+          week_ends_at: string
+        }
+        Update: {
+          pct?: number
+          updated_at?: string
+          user_id?: string
+          week_ends_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "claude_usage_weeks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       competitions: {
         Row: {
           created_at: string
@@ -888,6 +917,10 @@ export type Database = {
       }
       garden_shop: { Args: never; Returns: Json }
       import_sleep_segments: { Args: { p_segments: Json }; Returns: Json }
+      ingest_claude_usage: {
+        Args: { p_token: string; p_week_pct: number; p_week_resets_at: string }
+        Returns: undefined
+      }
       ingest_sleep_night: {
         Args: {
           p_deep_min?: number

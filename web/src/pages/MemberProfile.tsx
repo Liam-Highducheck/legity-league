@@ -13,7 +13,9 @@ import { PERIOD_LABELS } from '@legity/core/periods'
 import { METRIC_LABELS, metricValue, type Metric } from '@legity/core/stats'
 import { useGroup } from '@legity/data/group'
 import { useLeagueReport } from '@legity/data/league'
-import { useGroupNights, useRoster } from '@legity/data/queries'
+import { useClaudeUsage, useGroupNights, useRoster } from '@legity/data/queries'
+import { formatUsagePct, summarizeUsage } from '@legity/core/claudeUsage'
+import { useUserId } from '@legity/data/auth'
 import { Avatar, ErrorNote, PageHead, Segmented, Spinner } from '../components/ui'
 import { BarChart, type BarPoint } from '../components/BarChart'
 import { CoverageGrid } from '../components/CoverageGrid'
@@ -31,6 +33,8 @@ export function MemberProfile() {
   const roster = useRoster(group?.id)
   const nightsQuery = useGroupNights(group?.id)
   const { base, report, isLoading, error } = useLeagueReport(group?.id)
+  const me = useUserId()
+  const usageQuery = useClaudeUsage(userId)
   const [days, setDays] = useState(30)
   const [metric, setMetric] = useState<Metric>('duration')
   const [open, setOpen] = useState<{ kind: PodiumKind; metric: Metric } | null>(null)
@@ -69,6 +73,8 @@ export function MemberProfile() {
 
   const userRecords = report.records.byUser.get(userId)
   const categories = new Map(report.records.categories.map((c) => [c.category.key, c]))
+  const usage = summarizeUsage(usageQuery.data ?? [])
+  const hasUsage = (usageQuery.data ?? []).length > 0
   const isAdmin = group.role === 'owner' || group.role === 'admin'
 
   return (
@@ -166,6 +172,35 @@ export function MemberProfile() {
           <p className="muted small">No records held right now.</p>
         )}
       </div>
+
+      {(hasUsage || userId === me) && (
+        <div className="card stack" style={{ gap: 10 }}>
+          <h2 style={{ marginBottom: 0 }}>Claude usage</h2>
+          {hasUsage ? (
+            <div className="row">
+              <div className="card flat grow center">
+                <p className="muted small">This week</p>
+                <p className="value" style={{ fontSize: 22 }}>{usage.current ? formatUsagePct(usage.current.pct) : '—'}</p>
+              </div>
+              <div className="card flat grow center">
+                <p className="muted small">Last week</p>
+                <p className="value" style={{ fontSize: 22 }}>{usage.lastWeek ? formatUsagePct(usage.lastWeek.pct) : '—'}</p>
+              </div>
+              <div className="card flat grow center">
+                <p className="muted small">4-week avg</p>
+                <p className="value" style={{ fontSize: 22 }}>{usage.avg4 ? formatUsagePct(usage.avg4.value) : '—'}</p>
+              </div>
+              <div className="card flat grow center">
+                <p className="muted small">Lifetime avg</p>
+                <p className="value" style={{ fontSize: 22 }}>{usage.lifetime ? formatUsagePct(usage.lifetime.value) : '—'}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="muted small">Not connected. Add the Claude Code status line from docs/claude-usage.md in the repo and your weekly usage shows up here on its own.</p>
+          )}
+          {hasUsage && <p className="muted small">Share of the weekly Claude limit used, reported by Claude Code while it&apos;s open.</p>}
+        </div>
+      )}
 
       <Segmented
         value={days}

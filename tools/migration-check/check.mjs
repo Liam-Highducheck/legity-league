@@ -145,6 +145,28 @@ await db.exec('set role anon')
 try { await db.query(`select public.delete_my_account()`); check('delete account: anon cannot call it', false, 'did not throw') } catch (e) { check('delete account: anon cannot call it', /permission denied/.test(e.message), e.message) }
 await db.exec('reset role')
 
+
+// ---------- claude usage ----------
+const soon = (d) => `now() + interval '${d} days'`
+const usage = (pct, at) => db.query(`select public.ingest_claude_usage($1, $2, ${at})`, [tok, pct])
+await usage(40, soon(3))
+await usage(25, soon(3))
+await usage(60.5, `${soon(3)} + interval '20 seconds'`)
+let uw = (await db.query(`select pct::float p from public.claude_usage_weeks where user_id='${u(1)}'`)).rows
+check('usage: one row per window, highest value wins, second jitter absorbed', uw.length === 1 && uw[0].p === 60.5, JSON.stringify(uw))
+await usage(5, soon(10 - 3 + 0))
+uw = (await db.query(`select 1 from public.claude_usage_weeks where user_id='${u(1)}'`)).rows
+check('usage: a new window is a new row', uw.length === 2, String(uw.length))
+let [ok2, msg2] = await throws(1, `select public.ingest_claude_usage('ll_nope', 10, ${soon(3)})`, [], /Invalid token/)
+check('usage: bad token rejected', ok2, msg2)
+;[ok2, msg2] = await throws(1, `select public.ingest_claude_usage($1, 101, ${soon(3)})`, [tok], /between 0 and 100/)
+check('usage: percentage above 100 rejected', ok2, msg2)
+;[ok2, msg2] = await throws(1, `select public.ingest_claude_usage($1, 10, ${soon(30)})`, [tok], /out of range/)
+check('usage: far-future reset rejected', ok2, msg2)
+;[ok2, msg2] = await throws(1, `insert into public.claude_usage_weeks (user_id, week_ends_at, pct) values ('${u(1)}', now(), 1)`, [])
+check('usage: no direct client writes', ok2, msg2)
+check('usage: groupmate can read', (await as(2, () => db.query(`select 1 from public.claude_usage_weeks where user_id='${u(1)}'`))).rows.length === 2)
+
 await runGarden({ db, u, check, as, throws })
 
 console.log(`\n${pass} passed, ${fail} failed`)
