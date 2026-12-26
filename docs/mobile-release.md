@@ -63,6 +63,12 @@ Install on a phone with Xcode's provisioning permission on (`expo run:ios` doesn
 `xcodebuild -workspace ios/LegityLeagueDev.xcworkspace -scheme LegityLeagueDev -configuration Debug -destination id=<UDID> -allowProvisioningUpdates build`.
 The two apps are separate: each has its own sign-in and its own Health permission.
 
+**Xcode 27:** apps built with the iOS 27 SDK only launch if they use iOS scenes. `app.config.ts` turns that on for the dev app only
+(`ios.enableSceneSupport`; run `npm run prebuild:dev` once to pick it up). The store app keeps it off, because with scenes iOS can wake a closed app
+without starting its JavaScript ([expo/expo#52878](https://github.com/expo/expo/issues/52878)), which would stop background sleep sync.
+EAS builds SDK 57 with Xcode 26.6, so TestFlight builds launch fine: don't set a newer `image` in `eas.json`, and check that issue
+before upgrading to SDK 58, which always uses scenes.
+
 `eas.json` pins `APP_VARIANT` for every profile (`development`, `production`, `preview`), so a stray shell variable can't change which
 app a store build is signed for. Never run `eas build` for production with `APP_VARIANT=development` exported.
 
