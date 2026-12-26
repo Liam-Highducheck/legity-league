@@ -18,20 +18,22 @@ export const APPLE_BANDS = [
   { min: 0, label: 'Very low' },
 ] as const
 
+// Every part is a whole number of points, and the total is exactly their sum.
+
 // ---- duration (50) ----
-// Apple's curve isn't a simple formula. This lookup is fitted to 100 nights of Apple scores: [minutes short of the
-// goal, points], linear in between (reproduces 91% of nights exactly in cross-validation). Beyond the last knot it
-// continues at the final slope. Oversleeping is not penalised.
+// [minutes short of the goal, points], linear in between and rounded DOWN. Apple's curve isn't a simple formula; these
+// knots reproduce 127 of 130 nights. Fewer than 4h asleep is thinly sampled. Oversleeping is not penalised.
 const DURATION_POINTS: [number, number][] = [
   [0, 50],
-  [15, 48.25],
-  [30, 47.71],
-  [60, 45.6],
-  [90, 40.71],
-  [120, 36.04],
-  [180, 28.0],
-  [240, 21.36],
-  [300, 13.08],
+  [30, 47.95],
+  [60, 46],
+  [72, 43.9],
+  [90, 41],
+  [120, 36.27],
+  [180, 28.36],
+  [240, 21.5],
+  [300, 15],
+  [360, 2],
 ]
 
 function durationPoints(minutesShort: number): number {
@@ -41,12 +43,10 @@ function durationPoints(minutesShort: number): number {
     if (minutesShort <= t[i][0]) {
       const [x0, y0] = t[i - 1]
       const [x1, y1] = t[i]
-      return y0 + ((y1 - y0) * (minutesShort - x0)) / (x1 - x0)
+      return Math.floor(y0 + ((y1 - y0) * (minutesShort - x0)) / (x1 - x0) + 1e-9)
     }
   }
-  const [x0, y0] = t[t.length - 2]
-  const [x1, y1] = t[t.length - 1]
-  return Math.max(0, y1 + ((y1 - y0) / (x1 - x0)) * (minutesShort - x1))
+  return 0
 }
 
 // ---- bedtime consistency (30) ----
@@ -55,27 +55,29 @@ function durationPoints(minutesShort: number): number {
 export const BEDTIME_WINDOW_DAYS = 13
 /** Minutes after noon (so 18:00 = 360): onsets earlier than this don't count as a night for the baseline. */
 const AFTERNOON_ONSET_CUTOFF = 360
-/** Up to 15 min later than the baseline is free, then 20 points per 90 min (60 late = 10, 150 late = 30). */
-const LATE_FREE_MIN = 15
-const LATE_LOSS_PER_MIN = 20 / 90
+/** About 16 min later than the baseline is free, then 1 point per 4.45 min (60 late = 10, 150 late = 30). */
+const LATE_FREE_MIN = 16.5
+const LATE_LOSS_PER_MIN = 1 / 4.45
 /** Up to 60 min earlier is free, then 1 point per 10 min, at most 6. */
 const EARLY_FREE_MIN = 60
 const EARLY_LOSS_PER_MIN = 0.1
 const EARLY_LOSS_MAX = 6
 
 // ---- interruptions (20) ----
-// Inputs are Apple's own "Awake" segments inside the night: wake events (awake spells of 1+ min) and total awake minutes.
-// Each wake event costs ~1.1 points after a 2.5 point allowance, plus 0.1 per awake minute beyond 10. This is the
-// weakest part of the fit (about 60% of nights exact): Apple's own counts differ slightly from the raw segments.
-const WAKE_LOSS = 1.1
-const INTERRUPTION_ALLOWANCE = 2.5
-const AWAKE_FREE_MIN = 10
-const AWAKE_LOSS_PER_MIN = 0.1
+// The lower of two scores: one from how many times you woke, one from how long you were awake. Both inputs have to be
+// counted the way Apple does (whole minutes, tiny blips skipped); ingest does that, see docs/scoring.md.
+/** Points by number of wake-ups. 10 and 12+ were never observed: 10 is interpolated, 12+ continues at 2 per wake-up. */
+const WAKE_POINTS = [20, 20, 20, 19, 19, 18, 16, 14, 13, 11, 9, 7]
+/** 1 point per 4 min awake: 17 min = 19, 45 min = 12, 60 min = 8. */
+const AWAKE_POINTS_AT_ZERO = 23.25
+const AWAKE_MIN_PER_POINT = 4
 
-/** The interruptions part (0-20) from a night's wake events and awake minutes, plus the raw loss. */
-export function interruptionPoints(wakeCount: number, awakeMin: number): { points: number; loss: number } {
-  const loss = WAKE_LOSS * wakeCount - INTERRUPTION_ALLOWANCE + AWAKE_LOSS_PER_MIN * Math.max(0, awakeMin - AWAKE_FREE_MIN)
-  return { points: Math.max(0, Math.min(20, 20 - loss)), loss }
+/** The interruptions part (0-20, whole points) from a night's wake-ups and awake minutes. */
+export function interruptionPoints(wakeCount: number, awakeMin: number): { points: number } {
+  const last = WAKE_POINTS.length - 1
+  const byCount = wakeCount <= last ? WAKE_POINTS[wakeCount] : WAKE_POINTS[last] - 2 * (wakeCount - last)
+  const byMinutes = Math.floor(AWAKE_POINTS_AT_ZERO - awakeMin / AWAKE_MIN_PER_POINT)
+  return { points: Math.max(0, Math.min(byCount, byMinutes)) }
 }
 
 function addDaysISO(iso: string, n: number): string {
@@ -133,10 +135,10 @@ export const appleScore: ScoreFormula = {
       const baseline = onsets.reduce((a, b) => a + b, 0) / onsets.length
       const delta = onsetFromNoon(night.sleep_start, tz) - baseline // + = later than usual
       if (delta > LATE_FREE_MIN) {
-        bedtimePts = Math.max(0, 30 - (delta - LATE_FREE_MIN) * LATE_LOSS_PER_MIN)
+        bedtimePts = Math.round(Math.max(0, 30 - (delta - LATE_FREE_MIN) * LATE_LOSS_PER_MIN))
         bedtimeNote = `${hm(delta)} later than usual`
       } else if (delta < -EARLY_FREE_MIN) {
-        bedtimePts = 30 - Math.min(EARLY_LOSS_MAX, (-delta - EARLY_FREE_MIN) * EARLY_LOSS_PER_MIN)
+        bedtimePts = Math.round(30 - Math.min(EARLY_LOSS_MAX, (-delta - EARLY_FREE_MIN) * EARLY_LOSS_PER_MIN))
         bedtimeNote = `${hm(-delta)} earlier than usual`
       } else if (Math.abs(delta) > 5) {
         bedtimeNote = `${hm(Math.abs(delta))} ${delta > 0 ? 'later' : 'earlier'} than usual, within range`
@@ -145,21 +147,21 @@ export const appleScore: ScoreFormula = {
     const bedtime: ScorePart = { key: 'bedtime', label: 'Bedtime', max: 30, points: bedtimePts, note: bedtimeNote }
 
     // interruptions
-    const { points: interruptionsPts, loss } = interruptionPoints(night.wake_count, night.awake_min)
+    const { points: interruptionsPts } = interruptionPoints(night.wake_count, night.awake_min)
     const interruptions: ScorePart = {
       key: 'interruptions',
       label: 'Interruptions',
       max: 20,
       points: interruptionsPts,
       note:
-        loss <= 0
+        interruptionsPts === 20
           ? 'Barely woke'
           : `${night.wake_count} wake${night.wake_count === 1 ? '' : 's'}, ${hm(night.awake_min)} awake`,
     }
 
     const parts = [duration, bedtime, interruptions]
-    const score = Math.round(parts.reduce((s, p) => s + p.points, 0))
+    const score = parts.reduce((s, p) => s + p.points, 0)
     const band = APPLE_BANDS.find((b) => score >= b.min)!.label
-    return { score, band, parts: parts.map((p) => ({ ...p, points: Math.round(p.points * 10) / 10 })), caveats }
+    return { score, band, parts, caveats }
   },
 }

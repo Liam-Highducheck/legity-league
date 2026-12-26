@@ -29,6 +29,13 @@ export const markHealthAuthorized = () => set(AUTHORIZED, '1')
 export const backgroundEnabled = () => get(BG_OFF) !== '1'
 export const setBackgroundEnabledFlag = (on: boolean) => set(BG_OFF, on ? null : '1')
 
+// Bump when ingest starts counting nights differently: the next time the app is opened it re-sends the whole history once,
+// so past nights are recounted too. 1 = Apple's whole-minute counting and per-night timezones (2026-12).
+const RECOUNT = 'll_recount_version'
+const RECOUNT_VERSION = '1'
+export const needsRecount = () => get(RECOUNT) !== RECOUNT_VERSION
+export const markRecounted = () => set(RECOUNT, RECOUNT_VERSION)
+
 export interface LastSync {
   at: number
   reason: string

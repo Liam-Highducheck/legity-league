@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { scoreNights } from './index.ts'
+import { appleScore, interruptionPoints } from './apple.ts'
 
 const base = { sleep_end: null, deep_min: 60, rem_min: 80, awake_min: 5, wake_count: 1, timezone: 'Australia/Sydney' }
 
@@ -35,7 +36,7 @@ describe('scoreNights', () => {
         [
           "u1",
           "2026-10-03",
-          81,
+          82,
         ],
         [
           "u1",
@@ -70,5 +71,27 @@ describe('scoreNights', () => {
     const scored = scoreNights(FIXTURE)
     expect(scored.find((n) => n.user_id === 'u1' && n.night_date === '2026-10-06')!.sleep_score).toBeNull()
     expect(scored.find((n) => n.user_id === 'u2' && n.night_date === '2026-10-05')!.sleep_score).toBeNull()
+  })
+})
+
+// Points Apple itself showed for these inputs (Health app, 2026-11/12).
+describe('matches Apple', () => {
+  const ctx = { timezone: 'UTC', goalMin: 480 }
+  const at = (date: string, minAfterMidnight: number, duration = 480) => ({
+    night_date: date, sleep_start: new Date(Date.parse(`${date}T00:00:00Z`) + minAfterMidnight * 60_000).toISOString(),
+    sleep_end: null, duration_min: duration, timezone: 'UTC', awake_min: 0, wake_count: 0, deep_min: null, rem_min: null,
+  })
+  const part = (key: string, offset: number, duration = 480) =>
+    appleScore.compute(at('2026-12-02', offset, duration), [at('2026-12-01', 0)], ctx)!.parts.find((p) => p.key === key)!.points
+
+  it.each([[471, 49], [451, 48], [446, 47], [429, 46], [413, 44], [408, 43], [382, 39], [358, 36], [338, 33], [320, 30], [302, 28], [247, 22], [120, 2]])(
+    'duration %i min = %i', (min, pts) => expect(part('duration', 0, min)).toBe(pts))
+  it.each([[15, 30], [26, 28], [32, 27], [44, 24], [51, 22], [91, 13], [112, 9], [164, 0], [-65, 30], [-71, 29], [-92, 27], [-110, 25], [-161, 24]])(
+    'bedtime %i min off = %i', (off, pts) => expect(part('bedtime', off)).toBe(pts))
+  it.each([[0, 0, 20], [2, 3, 20], [3, 14, 19], [3, 19, 18], [4, 45, 12], [6, 22, 16], [9, 18, 11], [9, 60, 8]])(
+    '%i wake-ups, %i min = %i', (w, m, pts) => expect(interruptionPoints(w, m).points).toBe(pts))
+  it('total is the sum of whole parts', () => {
+    const r = appleScore.compute({ ...at('2026-12-02', 44, 302), wake_count: 6, awake_min: 22 }, [at('2026-12-01', 0)], ctx)!
+    expect(r.score).toBe(68)
   })
 })

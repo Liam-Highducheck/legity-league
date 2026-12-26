@@ -6,6 +6,8 @@ export interface SleepSegment {
   start: string
   end: string
   value: string
+  /** IANA zone the sleep was recorded in, when the health store says. Bedtime is compared within one zone. */
+  tz?: string
 }
 
 /** `days` back from now, or 'all' for the whole sleep history. */

@@ -4,9 +4,8 @@ Formulas live in `packages/core/src/score/` (one file per formula, registered in
 user's earlier nights and a context (timezone, goal) and returns a score, band and per-part breakdown. They run in
 the browser, so changing a formula needs no migration or re-ingest. Today shows the breakdown for the latest night.
 
-Inputs per night: `sleep_start`, `sleep_end`, `duration_min`, plus `awake_min` and `wake_count`, which ingest now
-derives from Apple's explicit Awake segments (migrations `20261011170001`, `20261011180001`): awake minutes and the
-number of awake spells inside the night. Manual entries have neither, so they get no score.
+Inputs per night: `sleep_start`, `sleep_end`, `duration_min`, `timezone`, plus `awake_min` and `wake_count`, which ingest
+derives from Apple's explicit Awake segments. Manual entries have no awake data, so they get no score.
 
 ## Formula 1: Apple-style (`apple.ts`)
 
@@ -16,52 +15,55 @@ and the bands (watchOS 26.2): 0-40 Very low, 41-60 Low, 61-80 OK, 81-95 High, 96
 ([Apple Watch guide](https://support.apple.com/guide/watch/view-your-sleep-score-apded441a669/watchos),
 [MacRumors on the band change](https://www.macrumors.com/2025/11/04/watchos-26-2-updates-sleep-score-ranges/))
 
-The curves inside each part are not published, so they were **fitted to Apple's own scores**: 102 nights
-(2026-07-01 to 2026-10-11) from one Apple Watch, with Apple's duration / bedtime / interruptions points read off the
-Sleep Score screen next to the Health export for the same nights (scripts in `tools/score-fit/`). Two nights where a
-nap spanned the date boundary (09-10, 09-11) were excluded from the fits. Result on the other 100 nights:
+The curves inside each part are not published, so they were **fitted to Apple's own scores**: 102 nights (2026-07-01 to
+2026-10-11) of points, plus 31 nights (2026-11-26 to 2026-12-26) where we also read the inputs Apple shows next to each
+part ("6h 22m", "25m earlier than average", "4 wake-ups, 6m total"). One person, one Apple Watch.
 
-| Part | Fitted rule | Fit (mean error / exact match) |
+The second set showed that most of the old error was in **how we counted**, not in the curves. Given Apple's inputs, the
+points are a fixed function of them.
+
+### Counting like Apple (ingest, migration `20261226115543`)
+
+| Input | Rule |
+| --- | --- |
+| Wake-ups, minutes awake | Each Awake segment inside the night, with start and end **rounded to the minute**. One that rounds to 0 min doesn't count. A blip (under 45 s, same stage before and after) doesn't count either. |
+| Minutes asleep | End rounded up to the minute, minus onset rounded down, minus the gaps counted as above. |
+| Bedtime | Onset with the seconds dropped, minus the **mean** of the previous 13 calendar days' onsets **in the same IANA zone**. |
+
+All of these match what the Health app displays on 30 of 30 nights (the 31st, 9 Dec, was never ingested). A gap with no
+Awake segment is not a wake-up. "Same zone" means the same zone *name*: a Melbourne trip restarts the baseline for someone
+from Sydney although the clocks agree. The zone comes from `HKTimeZone` on each sample, which the native app sends as `tz`.
+
+### Points
+
+Each part is a whole number and the total is their sum.
+
+| Part | Rule | Exact |
 | --- | --- | --- |
-| Duration (50) | Full marks at 8h asleep, then a lookup curve (not a clean formula): 15 min short = 48.3, 30 = 47.7, 1h = 45.6, 1.5h = 40.7, 2h = 36.0, 3h = 28.0, 4h = 21.4, 5h = 13.1, continuing at the same slope. Uses time actually asleep (core + deep + REM), not time in bed. Oversleeping not penalised. | 0.08 / 92%; 91% in 10-fold cross-validation |
-| Bedtime (30) | Baseline = **mean** sleep onset of the nights in the previous 13 calendar days **slept in the same timezone** (confirmed exactly against Apple's "offset from average" on five trip nights; if there are none in that timezone it falls back to all nights). Up to 15 min later than the baseline is free, then 20 points per 90 min (60 late = 10, 150 late = 30). Up to 60 min earlier is free, then 1 point per 10 min, max 6. Afternoon-onset sessions (before 18:00) are ignored for the baseline. | 0.14 / 88% |
-| Interruptions (20) | From Apple's own Awake segments inside the night: each wake event (awake spell of 1+ min) costs about 1.1 points after a 2.5 point allowance, plus 0.1 per awake minute beyond the first 10. A long awake spell (2h+) zeroes it. | 0.48 / 61%; richer shapes (per-size costs, blips, floors) did not beat about 63% |
+| Duration (50) | Lookup on minutes asleep, rounded down: 8h = 50, 7h30 = 47, 7h = 46, 6h30 = 41, 6h = 36, 5h = 28, 4h = 21, 2h = 2. Oversleeping not penalised. | 127/130 |
+| Bedtime (30) | Later: free up to 16.5 min, then 1 point per 4.45 min. Earlier: free up to 60 min, then 1 point per 10 min, at most 6. Rounded. | 122/130 |
+| Interruptions (20) | The lower of: by wake-ups (0-2 = 20, 3-4 = 19, 5 = 18, 6 = 16, 7 = 14, 8 = 13, 9 = 11, 11 = 7), and by minutes awake (23.25 minus a quarter of the minutes, rounded down). | 128/130 |
 
-Total score: mean error 0.6 points, 53% exact. For nights Apple scored 95 or more (19 nights) every prediction is within
-1 point, 7 exact; the Very high band (96+) is called wrongly on 2 of those 19.
-
-Duration is as good as the data allows. The only places the duration curve and the data disagree:
-two pairs of nights where Apple gave different points for effectively identical sleep (333.88 min = 33 pts vs
-333.90 min = 32 pts; 217.4 min = 19 vs 219.4 min = 18), which no function of minutes asleep can explain, and the
-two nap nights. The inputs were rechecked and are right, and Apple's total is exactly the sum of the three parts, so
-there is no total-based rounding. Apple's duration probably uses a slightly different minutes-asleep figure than the
-raw segments give (its shown durations differ from ours by 0 to 2 minutes).
+Total score: **119 of 130 nights exact**, 125 within 1 point (before: 68 exact, 106 within 1). The recent 30 nights are all
+exact; they were part of the fit, so as a check the curves were also fitted on the old nights alone, which got bedtime right
+on 30 of the recent 30, duration on 26 and wake-ups on 27.
 
 Known misses and caveats:
 
-- Health exports stamp every sample with the *current* UTC offset, so nights before a daylight-saving change look
-  an hour off in the raw export. Each record also carries an `HKTimeZone` metadata entry with the real zone
-  (Sydney, plus Melbourne, Brisbane and Fiji trips in this data). Convert with that, not the offset. The app records
-  the profile timezone per night at sync time (`sleep_nights.timezone`), so on a trip the user has to change their
-  profile timezone for the bedtime baseline to restart; the Shortcut does not send the real zone.
-- The July trip nights (Melbourne, 07-09 to 07-13) looked like unexplained misses until Apple's own "offset from
-  average" showed its baseline contained only that trip's nights; now modelled via the per-night timezone.
-- One night (2026-09-11) started at 16:08 (a nap-like session) and skewed the next two weeks of baselines; ignoring
-  afternoon-onset sessions for the baseline fixed all of those. The 18:00 cutoff is our guess at Apple's rule.
-- Interruptions: Apple's own wake-up counts and awake minutes (read off the Health app for five nights) sometimes
-  differ from the raw Awake segments by one event or a minute, e.g. a 0.5-minute segment counted on one night and not
-  on another. That noise limits this part to about 60% exact.
-- Naps and split nights: Apple seems to sum all sleep that ends on a date into one duration (09-11: 361 + 201 min
-  scored as 50/50; 09-10 scored 50 on 412 min, so its rule for the day boundary is unclear). Ingest keeps only the
-  longest session per date and the league ranks on that, so naps are deliberately not modelled: two nights in 100.
-- Interruptions need the raw Awake segments, which ingest now stores (`awake_min`, `wake_count`; migration
-  `20261011180001`). Nights ingested before that have a gap-based estimate until the next sync of that night
-  overwrites it; manual entries have none.
-- Stage-based deductions claimed by one article were not found: deep/REM do not explain the residuals.
-- One person, one watch. Needs checking against another user's scores before trusting the constants.
+- 09-12 to 09-24: seven misses. 09-10 and 09-11 were split or afternoon sessions that Apple treats differently (it scored 50/50
+  on both), and they sit in the baseline of the nights after them. Those two nights are left out of all counts, and so is 12-09.
+- 07-08, 08-26: under 4h asleep, 1 point off. Few nights are that short, and Apple's note on 12-09 ("Not enough REM and Deep")
+  hints that stages matter there. 09-15 (3h asleep, 23 min awake) got 0 for interruptions from Apple; we give 14.
+- 09-06: Apple gave 19 for 6 wake-ups; every other 6-wake-up night got 16.
+- 10 and 12+ wake-ups were never seen, and more than 20 min awake only a handful of times.
+- Health exports stamp every sample with the *current* UTC offset. Convert with `HKTimeZone`, not the offset.
+- Ingest keeps only the longest session per date; naps are deliberately not modelled.
+- Nights keep their old counts until they sync again. The native app re-sends the whole history once after updating.
+- Android (Health Connect) sends no zone, so nights there use the profile timezone.
 
-To keep improving: add more nights (or another person's), re-run `tools/score-fit/`, and edit the constants at
-the top of `packages/core/src/score/apple.ts`.
+To keep improving: open Sleep Score -> Show in Graphs -> M in the Health app, tap a night, and compare its inputs and points
+with ours. If the inputs differ, fix ingest; if only the points differ, edit the constants in `apple.ts`.
+The scripts in `tools/score-fit/` are from the first fit and still use the old counting.
 
 ## Not built yet
 

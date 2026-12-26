@@ -19,6 +19,8 @@ import {
   emitSynced,
   healthAuthorized,
   latestNight,
+  markRecounted,
+  needsRecount,
   recordSync,
   setBackgroundEnabledFlag,
   setSyncing,
@@ -73,7 +75,10 @@ export function runSync(reason: Reason, minGapMs: number): Promise<void> {
 
       setSyncing(true)
       const { syncSleep } = require('./lib/healthSync') as typeof import('./lib/healthSync')
-      const { segments } = await syncSleep(3, reason)
+      // The one-off full re-send only runs with the app open; a background launch may not get enough time for it.
+      const recount = reason === 'foreground' && needsRecount()
+      const { segments } = await syncSleep(recount ? 'all' : 3, reason)
+      if (recount) markRecounted()
       lastRunAt = Date.now()
       recordSync({ at: lastRunAt, reason, ok: true, segments })
       appendSyncLog({ at: lastRunAt, reason, outcome: 'ok', segments, ms: lastRunAt - started })

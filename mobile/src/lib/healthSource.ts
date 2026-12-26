@@ -44,6 +44,7 @@ export async function readSleepSegments(range: SyncRange): Promise<SleepSegment[
     start: toLocalIso(s.startDate),
     end: toLocalIso(s.endDate),
     value: STAGE[s.value as number] ?? 'Asleep',
+    ...(typeof s.metadata?.HKTimeZone === 'string' ? { tz: s.metadata.HKTimeZone } : null),
   }))
 }
 

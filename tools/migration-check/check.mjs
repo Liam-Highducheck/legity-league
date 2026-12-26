@@ -39,6 +39,31 @@ await ingest([{ start: '2026-10-08T23:00:00+11:00', end: '2026-10-09T02:00:00+11
 c = await classes()
 check('ingest: richer re-send upgrades phone -> watch', c['2026-10-09'] === 'watch', JSON.stringify(c))
 
+// ---------- Apple-style counting ----------
+const appleNight = (tz) => [
+  ['23:00:40', '23:30:10', 'Core'], ['23:30:10', '23:30:40', 'Awake'], // 30 s between different stages, crosses the half minute: 1 wake-up
+  ['23:30:40', '23:59:07', 'Deep'], ['23:59:07', '23:59:37', 'Awake'], // 30 s inside one stage: a blip, ignored
+  ['23:59:37', '23:59:59', 'Deep'],
+].map(([a, b, value]) => ({ start: `2026-10-19T${a}+11:00`, end: `2026-10-19T${b}+11:00`, value, ...(tz && { tz }) })).concat([
+  { start: '2026-10-19T23:59:59+11:00', end: '2026-10-20T03:10:00+11:00', value: 'Core', ...(tz && { tz }) },
+  { start: '2026-10-20T03:10:00+11:00', end: '2026-10-20T03:14:29+11:00', value: 'Awake', ...(tz && { tz }) },
+  { start: '2026-10-20T03:14:29+11:00', end: '2026-10-20T06:00:10+11:00', value: 'REM', ...(tz && { tz }) },
+])
+const appleRow = async () => (await db.query(`select duration_min d, wake_count w, awake_min::float a, timezone tz from public.sleep_nights where user_id='${u(1)}' and night_date='2026-10-20'`)).rows[0]
+await ingest(appleNight('Australia/Melbourne'))
+let ar = await appleRow()
+check('ingest: whole-minute asleep, wake-ups and awake minutes', ar.d === 416 && ar.w === 2 && ar.a === 5, JSON.stringify(ar))
+check('ingest: stores the zone that was sent', ar.tz === 'Australia/Melbourne', JSON.stringify(ar))
+await ingest(appleNight(null))
+ar = await appleRow()
+check('ingest: a sync without a zone keeps the stored one', ar.tz === 'Australia/Melbourne', JSON.stringify(ar))
+await db.exec(`update public.sleep_nights set duration_min = 418 where user_id='${u(1)}' and night_date='2026-10-20'`)
+await ingest(appleNight(null))
+check('ingest: the same night is recounted even if shorter', (await appleRow()).d === 416, JSON.stringify(await appleRow()))
+await ingest(appleNight(null).slice(-1))
+check('ingest: a cut-off night is ignored', (await appleRow()).d === 416, JSON.stringify(await appleRow()))
+await db.exec(`delete from public.sleep_nights where user_id='${u(1)}' and night_date='2026-10-20'`)
+
 // ---------- client writes are forced to manual ----------
 await as(1, () => db.query(`insert into public.sleep_nights (user_id, night_date, source, duration_min, device_class) values ($1,'2026-10-12','manual',400,'watch')`, [u(1)]))
 c = Object.fromEntries((await db.query(`select night_date::text d, device_class c from public.sleep_nights where user_id='${u(1)}'`)).rows.map((r) => [r.d, r.c]))
