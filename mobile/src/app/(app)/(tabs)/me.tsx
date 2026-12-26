@@ -1,11 +1,11 @@
 import { Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { BookOpen, CircleUser, Gift, Medal, Moon, Palette, Smartphone, Sprout, User, Users, type LucideIcon } from 'lucide-react-native'
-import Constants from 'expo-constants'
 import { useUserId } from '@legity/data/auth'
 import { useProfile } from '@legity/data/queries'
 import { memberPath } from '@legity/core/links'
 import { Avatar, Button, Card, ListItem, PageHead, Row, Screen, Spinner, T } from '../../../components/ui'
+import { AppVersionCard } from '../../../components/AppVersionCard'
 import { useColors } from '../../../lib/theme'
 import { HEALTH_NAME } from '../../../lib/health'
 
@@ -79,7 +79,7 @@ export default function Me() {
           </View>
         </Card>
       )}
-      <T muted small style={{ textAlign: 'center' }}>Legity League · v{Constants.expoConfig?.version ?? '0.1'}</T>
+      <AppVersionCard />
     </Screen>
   )
 }
