@@ -56,7 +56,7 @@ The set of period kinds is `LEAGUE_KINDS` in `lib/league/types.ts`.
 - A **championship** is a date range set by a group owner/admin (Group -> Championships). Whoever places top three
   over it (same every-night rule) gets a championship podium, counted separately from period podiums.
 - **Most BOX**: on the League page, the standard deviation of the selected metric over the selected period
-  (at least 3 nights). It follows the period pill ("Most BOX week", "Most BOX month", ...).
+  (at least 3 nights) picks the winner; the line shows their lowest and highest night. It follows the period pill ("Most BOX week", "Most BOX month", ...).
 
 ## Trends: best and worst runs
 

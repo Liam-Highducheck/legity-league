@@ -112,6 +112,12 @@ export function stdDev(values: number[]): number {
   return Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length)
 }
 
+export interface BoxRow extends CountRow {
+  /** The member's lowest and highest night in the period, for display. */
+  min: number
+  max: number
+}
+
 /**
  * "BOX": how much a member's nights varied (standard deviation of the metric over the period), most first.
  * The more variance the more BOX. Members with fewer than `minNights` nights are left out.
@@ -123,15 +129,15 @@ export function mostBox(
   start: string,
   end: string,
   minNights = 3,
-): CountRow[] {
-  const rows: CountRow[] = []
+): BoxRow[] {
+  const rows: BoxRow[] = []
   for (const m of members) {
     const vals = nights
       .filter((n) => n.user_id === m.user_id && n.night_date >= start && n.night_date <= end)
       .map((n) => metricValue(n, metric))
       .filter((v): v is number => v != null)
     if (vals.length < minNights) continue
-    rows.push({ user_id: m.user_id, name: m.name, value: stdDev(vals) })
+    rows.push({ user_id: m.user_id, name: m.name, value: stdDev(vals), min: Math.min(...vals), max: Math.max(...vals) })
   }
   return rows.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
 }

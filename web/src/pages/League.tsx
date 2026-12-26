@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { BedDouble, Box, ChevronLeft, ChevronRight, Crown, Flame } from 'lucide-react'
 import { addDays, daysBetween, eachDay, formatDay, formatShortDay, todayISO } from '@legity/core/dates'
 import { dailyWinners } from '@legity/core/heat'
-import { formatMetric, formatSpread } from '@legity/core/format'
+import { formatMetric } from '@legity/core/format'
 import { memberPath } from '@legity/core/links'
 import { podiumFor } from '@legity/core/league/podiums'
 import { DIVISION_LABELS } from '@legity/core/league/types'
@@ -244,7 +244,7 @@ export function League() {
             {streak?.value > 1 && <p><Flame size={16} className="inline-icon" color="var(--gold)" /> Longest 8h+ streak: <b>{streak.name}</b> ({streak.value} in a row)</p>}
             {box && (
               <p>
-                <Box size={16} className="inline-icon muted" /> Most BOX {kindLabel}: <b>{box.name}</b> (±{formatSpread(metric, box.value)} {METRIC_LABELS[metric].toLowerCase()})
+                <Box size={16} className="inline-icon muted" /> Most BOX {kindLabel}: <b>{box.name}</b> ({formatMetric(metric, box.min)} – {formatMetric(metric, box.max)})
               </p>
             )}
           </div>

@@ -34,6 +34,7 @@ describe('mostBox', () => {
     const rows = mostBox(members, nights, 'duration', '2026-10-05', '2026-10-11')
     expect(rows.map((r) => r.name)).toEqual(['Alex', 'Bo'])
     expect(rows[0].value).toBeCloseTo(stdDev([300, 540, 420, 480]))
+    expect(rows[0]).toMatchObject({ min: 300, max: 540 })
   })
 
   it('uses the chosen metric and skips nights without it', () => {
@@ -41,6 +42,7 @@ describe('mostBox', () => {
     const rows = mostBox(members, scored, 'score', '2026-10-05', '2026-10-11')
     expect(rows).toHaveLength(1)
     expect(rows[0].value).toBeCloseTo(stdDev([90, 70, 50]))
+    expect(rows[0]).toMatchObject({ min: 50, max: 90 })
     expect(mostBox(members, scored, 'restorative', '2026-10-05', '2026-10-11')).toEqual([])
   })
 
