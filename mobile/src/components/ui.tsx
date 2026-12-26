@@ -91,6 +91,7 @@ export function Screen({
   refreshing,
   onRefresh,
   padTop = true,
+  embedded,
   scrollEnabled = true,
 }: {
   children: ReactNode
@@ -102,6 +103,8 @@ export function Screen({
   refreshing?: boolean
   onRefresh?: () => void
   padTop?: boolean
+  /** the page sits below a header the parent draws, so it needs neither the status bar padding nor its cover */
+  embedded?: boolean
 }) {
   const insets = useSafeAreaInsets()
   const c = useColors()
@@ -127,7 +130,7 @@ export function Screen({
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.muted} /> : undefined}
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: padTop ? (underHeader ? 14 : insets.top + 14) : 0,
+          paddingTop: padTop && !embedded ? (underHeader ? 14 : insets.top + 14) : 0,
           paddingBottom: tabs ? 24 : insets.bottom + 32,
           gap,
         }}
@@ -135,7 +138,7 @@ export function Screen({
         {children}
       </ScrollView>
       {/* content scrolls under the status bar otherwise; keep the clock readable */}
-      {!underHeader && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: c.bg }} />}
+      {!underHeader && !embedded && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: c.bg }} />}
     </KeyboardAvoidingView>
   )
 }

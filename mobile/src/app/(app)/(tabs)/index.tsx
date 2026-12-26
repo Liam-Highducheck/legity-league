@@ -1,233 +1,111 @@
-import { useEffect, useState } from 'react'
-import { Text, View } from 'react-native'
-import { useRouter } from 'expo-router'
-import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Crown, DatabaseBackup, RefreshCw } from 'lucide-react-native'
-import { addDays, formatDay, todayISO } from '@legity/core/dates'
-import { formatDuration, formatMetric } from '@legity/core/format'
-import { periodRange } from '@legity/core/periods'
-import { daysSince } from '@legity/core/coverage'
-import { LONG_SLEEP_MIN, leaderboard, nightsAtLeast } from '@legity/core/stats'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { FlatList, Text, View, useWindowDimensions } from 'react-native'
+import { useNavigation } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ChevronLeft, ChevronRight } from 'lucide-react-native'
+import { addDays, daysBetween, formatDay, todayISO } from '@legity/core/dates'
+import type { BlackoutState } from '@legity/core/blackout'
 import { useGroup } from '@legity/data/group'
 import { useBlackout } from '@legity/data/useBlackout'
-import { useGroupNights, useMyNights, useProfile, useRoster } from '@legity/data/queries'
+import { useFirstNight, useProfile, useRoster } from '@legity/data/queries'
 import { useUserId } from '@legity/data/auth'
-import { BlackoutCard } from '../../../components/BlackoutCard'
-import { SleepScoreCard } from '../../../components/SleepScoreCard'
-import { GroupSwitcher } from '../../../components/GroupSwitcher'
-import { BigNum, Button, Card, Chip, ChipText, Chips, ErrorText, Notice, Row, Screen, Spinner, T } from '../../../components/ui'
+import { DayPage } from '../../../components/DayPage'
+import { Button, IconButton, Screen, Spinner } from '../../../components/ui'
 import { useColors } from '../../../lib/theme'
-import { manualSync } from '../../../lib/healthSync'
-import { HEALTH_NAME } from '../../../lib/health'
-import { isSyncing, onSyncing } from '../../../lib/syncState'
-
-function greeting(): string {
-  const h = new Date().getHours()
-  if (h < 5) return 'Still up?'
-  if (h < 12) return 'Good morning'
-  if (h < 18) return 'Good afternoon'
-  return 'Good evening'
-}
 
 export default function Today() {
-  const router = useRouter()
-  const c = useColors()
-  const qc = useQueryClient()
-  const uid = useUserId()
-  const { group } = useGroup()
   const profile = useProfile()
+  // Re-renders every 30s, which also rolls the page over at midnight.
   const blackout = useBlackout()
-  const [syncing, setSyncing] = useState<'sync' | 'backfill' | null>(null)
-  const [syncError, setSyncError] = useState<unknown>(null)
-  const [autoSyncing, setAutoSyncing] = useState(isSyncing)
-  useEffect(() => onSyncing(setAutoSyncing), [])
-
-  const tz = profile.data?.timezone
-  const today = todayISO(tz)
-  const week = periodRange('week', 0, tz)
-  const mine = useMyNights(addDays(today, -30), today)
-  const roster = useRoster(group?.id)
-  const weekNights = useGroupNights(group?.id, week.start, week.end)
-
-  async function sync(kind: 'sync' | 'backfill') {
-    setSyncing(kind)
-    setSyncError(null)
-    try {
-      await manualSync(kind === 'sync' ? 7 : 'all', kind === 'sync' ? 'today-prompt' : 'backfill')
-      await qc.invalidateQueries({ queryKey: ['my-nights'] })
-      await qc.invalidateQueries({ queryKey: ['group-nights'] })
-    } catch (e) {
-      setSyncError(e)
-    } finally {
-      setSyncing(null)
-    }
-  }
-
-  if (!profile.data || mine.isLoading) {
+  if (!profile.data) {
     return (
       <Screen tabs>
         <Spinner />
       </Screen>
     )
   }
+  const today = todayISO(profile.data.timezone)
+  return <DayPager key={today} today={today} blackout={blackout} />
+}
 
-  const nights = mine.data ?? []
-  const latest = nights[nights.length - 1]
-  const prior = nights.slice(-8, -1)
-  const priorAvg = prior.length ? prior.reduce((s, n) => s + n.duration_min, 0) / prior.length : null
-  const delta = latest && priorAvg != null ? latest.duration_min - priorAvg : null
+/** Days side by side, today on the right and older days to its left, as in Apple Health. */
+function DayPager({ today, blackout }: { today: string; blackout: BlackoutState }) {
+  const c = useColors()
+  const insets = useSafeAreaInsets()
+  const { width } = useWindowDimensions()
+  const navigation = useNavigation()
+  const uid = useUserId()
+  const { group } = useGroup()
+  const roster = useRoster(group?.id)
+  const first = useFirstNight([...new Set([uid, ...(roster.data ?? []).map((m) => m.user_id)])])
 
-  const members = (roster.data ?? []).map((m) => ({ user_id: m.user_id, name: m.display_name }))
-  const board = leaderboard(members, weekNights.data ?? [], 'duration', week.start, week.end)
-  const ranked = board.filter((r) => r.avg != null)
-  const myRank = ranked.findIndex((r) => r.user_id === uid)
-  const leader = ranked[0]
-  // Last night's board: nights are keyed by wake-up date, so "today" holds the night that just ended.
-  const dayRanked = leaderboard(members, weekNights.data ?? [], 'duration', today, today).filter((r) => r.avg != null)
-  const myDayRank = dayRanked.findIndex((r) => r.user_id === uid)
-  const dayRows = dayRanked.slice(0, 3)
-  const medal = [c.gold, c.silver, c.bronze]
-  const longNights = nightsAtLeast(members, weekNights.data ?? [], LONG_SLEEP_MIN, week.start, week.end)[0]
+  const list = useRef<FlatList<string>>(null)
+  const [height, setHeight] = useState(0)
+  /** How many days back the page in view is. */
+  const [back, setBack] = useState(0)
+
+  // Never fewer days than the one in view, so switching groups while browsing can't pull the page away.
+  const count = Math.max(first.data ? daysBetween(first.data, today) + 1 : 1, back + 1)
+  const days = useMemo(() => Array.from({ length: count }, (_, i) => addDays(today, -i)), [count, today])
+
+  const go = useCallback(
+    (to: number) => list.current?.scrollToIndex({ index: to, animated: Math.abs(to - back) <= 7 }),
+    [back],
+  )
+
+  // Tapping the tab you're already on goes back to today.
+  useEffect(
+    () =>
+      navigation.addListener('tabPress' as never, () => {
+        if (navigation.isFocused()) go(0)
+      }),
+    [navigation, go],
+  )
+
+  const renderItem = useCallback(
+    ({ item }: { item: string }) => (
+      <View style={{ width, height }}>
+        <DayPage date={item} today={today} blackout={blackout} />
+      </View>
+    ),
+    [width, height, today, blackout],
+  )
 
   return (
-    <Screen
-      tabs
-      refreshing={mine.isRefetching}
-      onRefresh={() => {
-        void qc.invalidateQueries({ queryKey: ['my-nights'] })
-        void qc.invalidateQueries({ queryKey: ['group-nights'] })
-      }}
-    >
-      <Row between>
-        <View>
-          <T muted>{greeting()},</T>
-          <Text style={{ color: c.text, fontSize: 28, fontWeight: '700', letterSpacing: -0.56 }}>{profile.data.display_name}</Text>
-        </View>
-        <GroupSwitcher />
-      </Row>
-      {autoSyncing && !syncing && <T muted small>Syncing from {HEALTH_NAME}…</T>}
-
-      {latest ? (
-        <Card hero gap={10}>
-          <T muted small>{latest.night_date === today ? 'Last night' : `Night ending ${formatDay(latest.night_date)}`}</T>
-          <BigNum>{formatDuration(latest.duration_min)}</BigNum>
-          <Chips>
-            {latest.restorative_min != null && (
-              <Chip>
-                <ChipText label="Restorative" value={formatDuration(latest.restorative_min)} />
-              </Chip>
-            )}
-            {latest.sleep_score != null && (
-              <Chip>
-                <ChipText label="Score" value={String(latest.sleep_score)} />
-              </Chip>
-            )}
-            {delta != null && (
-              <Chip>
-                <ChipText
-                  value={`${delta >= 0 ? '+' : '−'}${formatDuration(Math.abs(delta))}`}
-                  valueColor={delta >= 0 ? c.teal : c.danger}
-                />
-                <T style={{ fontSize: 14 }}> vs last 7</T>
-              </Chip>
-            )}
-          </Chips>
-          {latest.night_date !== today && (
-            <Row between>
-              <T muted small style={{ flex: 1 }}>Today&apos;s sleep hasn&apos;t synced yet.</T>
-              <Button title="Sync now" small variant="secondary" icon={RefreshCw} busy={syncing === 'sync'} onPress={() => sync('sync')} />
-            </Row>
-          )}
-        </Card>
-      ) : (
-        <Card hero gap={10}>
-          <T bold>No sleep yet</T>
-          <T muted>Sync from {HEALTH_NAME} to get your nights on the board.</T>
-          <Button title={`Sync from ${HEALTH_NAME}`} icon={RefreshCw} busy={syncing === 'sync'} onPress={() => sync('sync')} />
-        </Card>
-      )}
-
-      <ErrorText error={syncError} />
-
-      {latest && daysSince(latest.night_date, today) > 5 && (
-        <Notice>
-          <T small>
-            Your last synced night was <T small bold>{daysSince(latest.night_date, today)} days ago</T>.
-          </T>
-          <Row>
-            <Button title="Import sleep history" small icon={DatabaseBackup} busy={syncing === 'backfill'} onPress={() => sync('backfill')} />
-            <Button title="Details" small variant="secondary" onPress={() => router.push('/me/devices')} />
-          </Row>
-        </Notice>
-      )}
-
-      {latest && <SleepScoreCard night={latest} history={nights} timezone={tz ?? 'UTC'} />}
-
-      {!group ? (
-        <Card title="Compete with friends" gap={10}>
-          <T muted>Join a league with an invite code, or start your own, to see rankings and records.</T>
-          <Button title="Find your league" onPress={() => router.push('/league')} />
-        </Card>
-      ) : blackout.active ? (
-        <BlackoutCard state={blackout} />
-      ) : (
-        <>
-        <Card title={`Last night · ${group?.name ?? ''}`} gap={8}>
-          {dayRanked.length ? (
-            <>
-              {dayRows.map((r, i) => (
-                <View key={r.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Text style={{ width: 20, color: medal[i], fontWeight: '700', fontSize: 16 }}>{i + 1}</Text>
-                  <T bold={r.user_id === uid} style={{ flex: 1 }} color={r.user_id === uid ? c.accent : undefined}>
-                    {r.name}
-                    {r.user_id === uid ? ' (you)' : ''}
-                  </T>
-                  <T>{formatMetric('duration', r.avg!)}</T>
-                </View>
-              ))}
-              {myDayRank >= dayRows.length && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 }}>
-                  <Text style={{ width: 20, color: c.muted, fontWeight: '700', fontSize: 16 }}>{myDayRank + 1}</Text>
-                  <T bold style={{ flex: 1 }} color={c.accent}>{dayRanked[myDayRank].name} (you)</T>
-                  <T>{formatMetric('duration', dayRanked[myDayRank].avg!)}</T>
-                </View>
-              )}
-              {myDayRank < 0 && <T muted small>Sync last night to get on the board.</T>}
-            </>
-          ) : (
-            <T muted>Nobody&apos;s night has synced yet.</T>
-          )}
-        </Card>
-        <Card title={`This week · ${group?.name ?? ''}`}>
-          {leader ? (
-            <View style={{ gap: 8 }}>
-              <Text style={{ color: c.text, fontSize: 16, lineHeight: 22 }}>
-                <Crown size={18} color={c.gold} /> <Text style={{ fontWeight: '600' }}>{leader.name}</Text> leads with{' '}
-                <Text style={{ fontWeight: '600' }}>{formatMetric('duration', leader.avg)}</Text> avg
-              </Text>
-              {myRank >= 0 ? (
-                <T muted>
-                  You&apos;re <T bold>#{myRank + 1}</T> of {ranked.length}
-                </T>
-              ) : (
-                <T muted>Sync a night to get on the board.</T>
-              )}
-              {longNights && longNights.value > 0 && (
-                <T muted small>
-                  Most 8h+ nights: {longNights.name} ({longNights.value})
-                </T>
-              )}
-            </View>
-          ) : (
-            <T muted>No nights logged this week yet.</T>
-          )}
-          <Text onPress={() => router.push('/league')} style={{ color: c.accent, fontSize: 13, marginTop: 10 }}>
-            Full rankings <ChevronRight size={14} color={c.accent} />
-          </Text>
-        </Card>
-        </>
-      )}
-
-    </Screen>
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8 }}>
+        <Text accessibilityRole="header" style={{ flex: 1, color: c.text, fontSize: 20, fontWeight: '700' }}>
+          {back === 0 ? 'Today' : back === 1 ? 'Yesterday' : formatDay(days[back])}
+        </Text>
+        {back > 0 && <Button title="Today" small variant="secondary" onPress={() => go(0)} />}
+        <IconButton icon={ChevronLeft} label="Previous day" disabled={back >= count - 1} onPress={() => go(back + 1)} />
+        <IconButton icon={ChevronRight} label="Next day" disabled={back === 0} onPress={() => go(back - 1)} />
+      </View>
+      <View style={{ flex: 1 }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+        {height > 0 && (
+          <FlatList
+            key={width}
+            ref={list}
+            data={days}
+            keyExtractor={(d) => d}
+            renderItem={renderItem}
+            horizontal
+            inverted
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            initialScrollIndex={back}
+            getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+            initialNumToRender={1}
+            maxToRenderPerBatch={2}
+            windowSize={3}
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              const i = Math.round(e.nativeEvent.contentOffset.x / width)
+              setBack(Math.max(0, Math.min(days.length - 1, i)))
+            }}
+          />
+        )}
+      </View>
+    </View>
   )
 }

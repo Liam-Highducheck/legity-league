@@ -172,6 +172,26 @@ export function useMyNights(start?: string, end?: string) {
   })
 }
 
+/** The earliest night any of these people have logged (null = none yet): how far back day-by-day browsing can go. */
+export function useFirstNight(userIds: string[]) {
+  return useQuery({
+    queryKey: ['first-night', userIds.join(',')],
+    enabled: userIds.length > 0,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<string | null> => {
+      const res = await supabase
+        .from('sleep_nights')
+        .select('night_date')
+        .in('user_id', userIds)
+        .order('night_date', { ascending: true })
+        .limit(1)
+        .maybeSingle()
+      if (res.error) throw new Error(res.error.message)
+      return res.data?.night_date ?? null
+    },
+  })
+}
+
 export interface RawSegment { start: string; end: string; stage: 'deep' | 'rem' | 'core' | 'awake' | 'asleep' }
 
 /** The stored stage segments for one of my nights (kept out of the list queries because they are large). */
