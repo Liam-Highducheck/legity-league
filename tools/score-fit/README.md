@@ -7,7 +7,7 @@ and a spreadsheet of Apple's own scores, neither of which is in the repo, and us
    `sleep_nights.csv` (one row per night) to fill in Apple's component points by hand.
 2. Save the filled sheet as `/tmp/ll/filled.csv`; `load.py` is the shared loader.
 3. `fitbed.py` (bedtime window/slope grid search), `fitint2.py` (interruptions grid search).
-4. `val.ts` runs `web/src/lib/score/apple.ts` over the same nights and prints MAE / exact-match per part
+4. `val.ts` runs `packages/core/src/score/apple.ts` over the same nights and prints MAE / exact-match per part
    (`node --experimental-strip-types val.ts`, after dumping `/tmp/ll/val.json`).
 
 Note: Health exports stamp every sample with the *current* UTC offset, so convert instants to the user's real

@@ -1,4 +1,4 @@
-// Mirrors the web app's CSS variables (web/src/styles.css) so both look identical.
+// The app's colour themes.
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 
 export type ThemeName = 'default' | 'ember' | 'red'

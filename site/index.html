@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d1a" />
+  <title>Legity League</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <style>
+    :root { color-scheme: dark; --surface: #151a2e; --line: #2a3158; --text: #eef0ff; --muted: #8d94b8; --accent: #8b7cff }
+    * { box-sizing: border-box }
+    body { margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: center; padding: 32px 20px;
+      font: 16px/1.5 system-ui, sans-serif; text-align: center; background: #0b0d1a; color: var(--text) }
+    main { width: min(100%, 340px); display: grid; gap: 20px }
+    img { width: 80px; height: 80px; border-radius: 18px; margin: 0 auto }
+    h1 { font-size: 26px; line-height: 1.2; margin: 0 }
+    p { margin: 0; color: var(--muted) }
+    [hidden] { display: none !important }
+    .code { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px }
+    .code b { display: block; margin-top: 4px; font-size: 22px; letter-spacing: .06em; user-select: all; -webkit-user-select: all; overflow-wrap: anywhere }
+    .btn { display: block; padding: 14px 16px; border-radius: 14px; background: var(--accent); color: #0b0d1a; font-weight: 600; text-decoration: none }
+    .btn:focus-visible, footer a:focus-visible { outline: 3px solid var(--text); outline-offset: 3px }
+    footer { font-size: 14px } footer a { color: var(--muted) }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="icon-180.png" alt="" />
+    <h1 id="title">Legity League</h1>
+    <div class="code" id="invite" hidden><p>Invite code</p><b id="code"></b></div>
+    <a class="btn" id="open" href="legityleague://">Open in the app</a>
+    <p>Legity League is an app for iPhone and Android. Don't have it yet? Ask a friend in the league for the install link.</p>
+    <footer><a href="privacy.html">Privacy</a></footer>
+  </main>
+  <script>
+    // Old web links keep working: invites (#/join/CODE) and Discord's league links (#/league?...) open the same screen in the app.
+    // Only these known shapes are passed on; anything else just opens the app.
+    function route() {
+      const hash = location.hash.slice(1)
+      const code = (/^\/join\/([a-z0-9]{6,32})$/i.exec(hash) || [])[1]
+      const league = /^\/league(\/member\/[0-9a-f-]{36})?(\?[\w=&-]*)?$/i.test(hash)
+      document.getElementById('title').textContent = code ? "You're invited to Legity League" : 'Legity League'
+      document.getElementById('invite').hidden = !code
+      document.getElementById('code').textContent = code ? code.toUpperCase() : ''
+      document.getElementById('open').href = 'legityleague://' + (code ? 'join/' + code.toUpperCase() : league ? hash.slice(1) : '')
+    }
+    addEventListener('hashchange', route)
+    route()
+  </script>
+</body>
+</html>

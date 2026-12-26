@@ -1,8 +1,11 @@
 name: Deploy to GitHub Pages
 
+# site/ is plain static files (the page behind invite and Discord links, and the privacy policy); there is nothing to build.
+
 on:
   push:
     branches: [main]
+    paths: [site/**, .github/workflows/deploy.yml]
   workflow_dispatch:
 
 permissions:
@@ -19,16 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - run: npm ci
-      - run: npm run build:web
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web/dist
+          path: site
 
   deploy:
     needs: build

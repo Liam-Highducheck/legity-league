@@ -22,7 +22,7 @@ so revoke it under Keys if it ends up somewhere it shouldn't. Source: `packages/
    cp scripts/claude-usage-statusline.sh ~/.claude/legity-usage.sh && chmod +x ~/.claude/legity-usage.sh
    ```
 3. Create `~/.claude/legity-usage.env`. In the native app, Me → Devices → **Claude usage** → *Create key for Claude Code* gives you
-   the exact contents to copy. Otherwise use an ingest key and the project anon key (public, in `web/.env.production`):
+   the exact contents to copy. Otherwise use an ingest key and the project anon key (public, in `mobile/eas.json`):
    ```bash
    LEGITY_TOKEN=ll_...
    LEGITY_ANON_KEY=...

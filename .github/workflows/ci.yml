@@ -1,11 +1,9 @@
 name: CI
 
-# Type-check and build everything that isn't main (main is built by the deploy workflow), so a broken change is
-# caught on the branch / pull request instead of after it has gone live.
+# Type-checks and tests branches, pull requests and main (the migration checks run before merging only).
 on:
   pull_request:
   push:
-    branches-ignore: [main]
 
 permissions:
   contents: read
@@ -28,8 +26,8 @@ jobs:
       - run: npm test
       - run: npm run typecheck
 
-  # The Discord Edge Function shares code with the web app via generated copies; fail if they drift, and type-check it
-  # with Deno (the web build can't see it).
+  # The Discord Edge Function shares code with the app via generated copies; fail if they drift, and type-check it
+  # with Deno (the app's type-check can't see it).
   edge-functions:
     runs-on: ubuntu-latest
     steps:
@@ -42,6 +40,7 @@ jobs:
 
   # Applies every migration to an in-memory Postgres and runs permission/behaviour checks (tools/migration-check).
   migrations:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

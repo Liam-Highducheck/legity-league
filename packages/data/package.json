@@ -2,7 +2,7 @@
   "name": "@legity/data",
   "version": "0.0.0",
   "private": true,
-  "description": "Supabase data layer shared by web and native: auth/group providers and the react-query hooks. Each app injects its own Supabase client with configureData().",
+  "description": "Supabase data layer for the native app: auth/group providers and the react-query hooks. The app injects its own Supabase client with configureData().",
   "type": "module",
   "exports": {
     "./auth": "./src/auth.tsx",

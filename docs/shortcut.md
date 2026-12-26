@@ -1,5 +1,7 @@
 # Apple Shortcut: push sleep to Legity League
 
+**Legacy.** The native app reads Health itself, and the web app this was built for was removed in December 2026.
+
 The Shortcut stays deliberately dumb: it collects the last few days of **Sleep Analysis** samples
 from Apple Health and POSTs them as-is. Postgres (`ingest_sleep_segments`) merges overlapping
 sources, splits sessions, assigns each night to your local wake-up date and works out duration,

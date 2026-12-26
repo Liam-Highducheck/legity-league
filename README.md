@@ -1,24 +1,15 @@
 # Legity League
 
-A competitive sleep league for friends. Supabase backend, a Vite + React PWA on GitHub Pages,
-and an Apple Shortcut that pushes sleep data from Apple Health.
+A competitive sleep league for friends. An Expo/React Native app for iPhone and Android that reads sleep from Apple Health or
+Health Connect, with a Supabase backend.
 
-- `web/` — the app (`npm install && npm run dev`)
-- `supabase/migrations/` — schema, RLS and RPCs (`supabase db push`)
-- `docs/shortcut.md` — building the Apple Shortcut
-
-## Dev
-
-```bash
-npm install && npm run dev -w legity-league-web
-```
-
-Public Supabase URL and anon key live in `web/.env.*` (safe to ship; RLS protects the data).
-Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
+- `mobile/`: the app (see `mobile/README.md` to run it, `docs/mobile-release.md` to ship it)
+- `packages/`: code shared by the app and the Discord function
+- `supabase/`: migrations (schema, RLS and RPCs) and Edge Functions
+- `site/`: the small static page behind invite and Discord links, and the privacy policy
 
 ## Contributing
 
-Work on a branch and open a pull request; CI type-checks and builds it. Merging to `main` deploys to the live app.
-Database migrations are applied by Liam (`supabase db push`), so include any needed SQL in `supabase/migrations/` (named `<timestamp>_<author>_<what>.sql`, see CLAUDE.md) and
-say so in the PR. Local dev uses the live Supabase project, so use your own account. See `CLAUDE.md` for the full
-rules (also read by Claude Code).
+Work on a branch and open a pull request; CI type-checks and tests it. Database migrations are applied by Liam (`supabase db push`),
+so include any needed SQL in `supabase/migrations/` (named `<timestamp>_<author>_<what>.sql`, see CLAUDE.md) and say so in the PR.
+Local dev uses the live Supabase project, so use your own account. See `CLAUDE.md` for the full rules (also read by Claude Code).

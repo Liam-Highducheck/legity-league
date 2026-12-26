@@ -1,4 +1,4 @@
-// The native counterpart of web/src/styles.css + web/src/components/ui.tsx: same tokens, spacing and shapes.
+// Shared UI building blocks: tokens, spacing and shapes.
 import { createContext, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import {
   ActivityIndicator,

@@ -2,7 +2,7 @@
 
 Formulas live in `packages/core/src/score/` (one file per formula, registered in `index.ts`). Each takes a night, the
 user's earlier nights and a context (timezone, goal) and returns a score, band and per-part breakdown. They run in
-the browser, so changing a formula needs no migration or re-ingest. Today shows the breakdown for the latest night.
+the app, so changing a formula needs no migration or re-ingest. Today shows the breakdown for the latest night.
 
 Inputs per night: `sleep_start`, `sleep_end`, `duration_min`, `timezone`, plus `awake_min` and `wake_count`, which ingest
 derives from Apple's explicit Awake segments. Manual entries have no awake data, so they get no score.
@@ -67,7 +67,7 @@ The scripts in `tools/score-fit/` are from the first fit and still use the old c
 
 ## Not built yet
 
-- The score is computed in the browser (and again in the Discord Edge Function from the same code), never stored.
+- The score is computed in the app (and again in the Discord Edge Function from the same code), never stored.
   `sleep_nights.score` is only filled by manual entries and is not used for ranking.
 - A formula picker (only one formula exists).
 
