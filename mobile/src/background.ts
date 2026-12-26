@@ -129,7 +129,11 @@ if (SUPPORTED) {
     startBackgroundSync().catch((e) => appendSyncLog({ at: Date.now(), reason: 'startup', outcome: 'error', detail: String(e) }))
   }
   const onActive = () => {
-    if (healthAuthorized() && backgroundEnabled()) void runSync('foreground', FOREGROUND_GAP_MS)
+    if (!healthAuthorized() || !backgroundEnabled()) return
+    // iOS usually fires the observer just before the app becomes active, and that sync would swallow this one (already
+    // running, or inside the gap). The one-off full re-send only happens here, so it waits its turn and ignores the gap.
+    if (needsRecount()) void (inflight ?? Promise.resolve()).then(() => runSync('foreground', 0))
+    else void runSync('foreground', FOREGROUND_GAP_MS)
   }
   AppState.addEventListener('change', (state) => state === 'active' && onActive())
   // A cold start is already 'active', so no change event fires: sync on launch too.
