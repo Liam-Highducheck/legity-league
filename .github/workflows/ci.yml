@@ -36,7 +36,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check --no-lock supabase/functions/discord-tick/index.ts supabase/functions/discord-test/index.ts
+      - run: deno check --no-lock --node-modules-dir=none supabase/functions/discord-tick/index.ts supabase/functions/discord-test/index.ts
 
   # Applies every migration to an in-memory Postgres and runs permission/behaviour checks (tools/migration-check).
   migrations:
