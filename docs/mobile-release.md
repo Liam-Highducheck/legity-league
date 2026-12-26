@@ -40,7 +40,7 @@ After Apple finishes processing (about 10 minutes), the build appears under the 
 
 | Change | What to do |
 |---|---|
-| JavaScript or UI only | `npx eas-cli update --channel production --message "what changed"`. Installed apps pick it up on next launch, no review. |
+| JavaScript or UI only | `npm run ota -- "what changed"` (see "Over-the-air updates"). Installed apps pick it up on next launch, no review. |
 | New native library, permission or entitlement | Bump `version` in `mobile/app.json`, then `eas build --profile production` and `eas submit`. Updates only reach builds with the same `version` (runtime version policy `appVersion`). |
 | Try a build on your own phone first | `npx eas-cli build --platform ios --profile preview` installs through a link (your device must be registered: `eas device:create`). |
 
@@ -71,6 +71,15 @@ before upgrading to SDK 58, which always uses scenes.
 
 `eas.json` pins `APP_VARIANT` for every profile (`development`, `production`, `preview`), so a stray shell variable can't change which
 app a store build is signed for. Never run `eas build` for production with `APP_VARIANT=development` exported.
+
+## Over-the-air updates
+
+From `mobile/`, with everything committed: `npm run ota -- "what changed"`. Add `--channel preview` for the Android APKs, or `--dry-run`
+to build and check without publishing.
+
+Don't run `eas update` directly. On 2026-12-26 it shipped an update without the Supabase URL and key, which throws at launch: EAS has no
+variables stored for our environments, and Metro's shared cache can keep modules compiled without them. The script builds with the
+values from `eas.json` and an empty cache, and refuses to publish if they aren't in the compiled bundles.
 
 ## Android
 
@@ -126,7 +135,7 @@ the collaborator; if it says they have no access, the Expo invite went to a diff
 |---|---|
 | Android APK for friends (link/direct download) | `npx eas-cli build -p android --profile preview` |
 | iOS to TestFlight | `npx eas-cli build -p ios --profile production --auto-submit` |
-| JavaScript-only change, no store review | `npx eas-cli update --channel production --message "what changed"` (use `--channel preview` for the APKs, and `--environment preview`/`production`) |
+| JavaScript-only change, no store review | `npm run ota -- "what changed"` (add `--channel preview` for the APKs) |
 | Android to Play internal testing | `npx eas-cli build -p android --profile production`, then `eas submit -p android` (first upload is by hand in Play Console) |
 
 New native libraries (anything added to `mobile/package.json` that has native code) need a real build, not an update.

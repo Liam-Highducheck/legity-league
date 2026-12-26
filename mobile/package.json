@@ -49,7 +49,8 @@
     "web": "expo start --web",
     "dev": "APP_VARIANT=development expo start --dev-client --lan",
     "ios:dev": "APP_VARIANT=development expo run:ios --device",
-    "prebuild:dev": "APP_VARIANT=development expo prebuild --platform ios --clean"
+    "prebuild:dev": "APP_VARIANT=development expo prebuild --platform ios --clean",
+    "ota": "node scripts/publish-update.mjs"
   },
   "private": true
 }
