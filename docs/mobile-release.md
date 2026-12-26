@@ -74,8 +74,9 @@ app a store build is signed for. Never run `eas build` for production with `APP_
 
 ## Over-the-air updates
 
-From `mobile/`, with everything committed: `npm run ota -- "what changed"`. Add `--channel preview` for the Android APKs, or `--dry-run`
-to build and check without publishing.
+From `mobile/`, with everything committed: `npm run ota -- "what changed"`. It publishes to both channels: `production` (TestFlight and the stores)
+and `preview` (the Android APK link). Add `--channel production` or `--channel preview` for just one, or `--dry-run` to build and check
+without publishing.
 
 Don't run `eas update` directly. On 2026-12-26 it shipped an update without the Supabase URL and key, which throws at launch: EAS has no
 variables stored for our environments, and Metro's shared cache can keep modules compiled without them. The script builds with the
@@ -109,7 +110,7 @@ The very first AAB has to be uploaded by hand in Play Console (Testing → Inter
 that, with a Google Cloud service account JSON key (`serviceAccountKeyPath` in `eas.json`, never committed).
 
 **Play Console checklist:** developer account ($25, identity check), create the app, fill in the privacy policy URL
-(`https://liam-highducheck.github.io/legity-league/privacy.html`, served from `web/public/privacy.html`), Data safety form (health
+(`https://liam-highducheck.github.io/legity-league/privacy.html`, served from `site/privacy.html`), Data safety form (health
 info: sleep; collected, not shared, deletable in app), the **Health Connect permissions declaration** (READ_SLEEP,
 READ_HEALTH_DATA_HISTORY, READ_HEALTH_DATA_IN_BACKGROUND), content rating and target audience. Internal testing: up to 100 testers by
 Google-account email, no review. A personal account created after Nov 2023 needs a closed test with 12+ testers for 14 days before
@@ -135,7 +136,7 @@ the collaborator; if it says they have no access, the Expo invite went to a diff
 |---|---|
 | Android APK for friends (link/direct download) | `npx eas-cli build -p android --profile preview` |
 | iOS to TestFlight | `npx eas-cli build -p ios --profile production --auto-submit` |
-| JavaScript-only change, no store review | `npm run ota -- "what changed"` (add `--channel preview` for the APKs) |
+| JavaScript-only change, no store review | `npm run ota -- "what changed"` (reaches the APKs too) |
 | Android to Play internal testing | `npx eas-cli build -p android --profile production`, then `eas submit -p android` (first upload is by hand in Play Console) |
 
 New native libraries (anything added to `mobile/package.json` that has native code) need a real build, not an update.

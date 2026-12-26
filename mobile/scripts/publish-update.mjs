@@ -1,4 +1,5 @@
-// Publishes an over-the-air update: npm run ota -- "what changed" [--channel preview] [--dry-run]
+// Publishes an over-the-air update: npm run ota -- "what changed" [--channel production|preview] [--dry-run]
+// Without --channel it goes to both: production (TestFlight and the stores) and preview (the Android APK link).
 //
 // Use this instead of `eas update`, which can ship an app that throws at launch: EAS has no variables stored for our
 // environments, and Metro's shared cache can hold modules compiled without the EXPO_PUBLIC_* values. This builds with the values
@@ -12,6 +13,7 @@ import { parseArgs } from 'node:util'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const PLATFORMS = ['ios', 'android']
+const CHANNELS = ['production', 'preview']
 // thrown by src/lib/supabase.ts; the compiler drops it when the values are built in, so finding it means they are not
 const MISSING_ENV = 'Missing EXPO_PUBLIC_SUPABASE_URL'
 
@@ -22,18 +24,25 @@ const fail = (msg) => {
 
 const { values: opts, positionals } = parseArgs({
   allowPositionals: true,
-  options: { channel: { type: 'string', default: 'production' }, 'dry-run': { type: 'boolean', default: false } },
+  options: { channel: { type: 'string' }, 'dry-run': { type: 'boolean', default: false } },
 })
 const dryRun = opts['dry-run']
 const message = positionals.join(' ').trim()
 if (!message && !dryRun) fail('say what changed, e.g. npm run ota -- "Fix the sleep chart"')
-if (!['production', 'preview'].includes(opts.channel)) fail(`unknown channel "${opts.channel}" (production or preview)`)
+if (opts.channel != null && !CHANNELS.includes(opts.channel)) fail(`unknown channel "${opts.channel}" (${CHANNELS.join(' or ')})`)
+const channels = opts.channel != null ? [opts.channel] : CHANNELS
 if (!dryRun && execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim()) {
   fail('there are uncommitted changes, and they would ship too. Commit or stash them first.')
 }
 
 const { build } = JSON.parse(readFileSync(join(root, 'eas.json'), 'utf8'))
-const profile = { ...build.base.env, ...build[opts.channel].env }
+const envFor = (channel) => ({ ...build.base.env, ...build[channel].env })
+const profile = envFor(channels[0])
+// one build is published to every channel, so they must all be built with the same values
+const sorted = (env) => JSON.stringify(Object.entries(env).sort())
+if (channels.some((c) => sorted(envFor(c)) !== sorted(profile))) {
+  fail('the channels have different settings in eas.json. Publish them one at a time with --channel.')
+}
 const publicValues = Object.entries(profile).filter(([name]) => name.startsWith('EXPO_PUBLIC_'))
 
 const work = mkdtempSync(join(tmpdir(), 'legity-ota-'))
@@ -60,10 +69,17 @@ for (const platform of PLATFORMS) {
 }
 
 if (dryRun) {
-  console.log('\nDry run: checks passed, nothing published.')
+  console.log(`\nDry run for ${channels.join(' and ')}: checks passed, nothing published.`)
 } else {
-  const args = ['eas-cli', 'update', '--channel', opts.channel, '--environment', opts.channel, '--platform', 'all']
-  if (!run([...args, '--skip-bundler', '--input-dir', out, '--message', message, '--non-interactive'])) {
-    fail('eas update failed (see above).')
+  const published = []
+  for (const channel of channels) {
+    const args = ['eas-cli', 'update', '--channel', channel, '--environment', channel, '--platform', 'all']
+    if (!run([...args, '--skip-bundler', '--input-dir', out, '--message', message, '--non-interactive'])) {
+      if (!published.length) fail('eas update failed (see above).')
+      console.error(`\nPublished to ${published.join(', ')}, but not to ${channel} (see above). Retry with --channel ${channel}.`)
+      process.exit(1)
+    }
+    published.push(channel)
   }
+  console.log(`\nPublished to ${published.join(' and ')}.`)
 }
