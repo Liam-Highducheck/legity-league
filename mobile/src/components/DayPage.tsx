@@ -1,13 +1,13 @@
 import { memo, useEffect, useState } from 'react'
-import { Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, Crown, DatabaseBackup, RefreshCw } from 'lucide-react-native'
+import { ChevronDown, ChevronRight, ChevronUp, Crown, DatabaseBackup, RefreshCw } from 'lucide-react-native'
 import { addDays, formatDay } from '@legity/core/dates'
-import { formatDuration, formatMetric } from '@legity/core/format'
+import { formatDuration, formatMetric, joinNames } from '@legity/core/format'
 import { periodRangeAt } from '@legity/core/periods'
 import { daysSince } from '@legity/core/coverage'
-import { LONG_SLEEP_MIN, leaderboard, nightsAtLeast } from '@legity/core/stats'
+import { LONG_SLEEP_MIN, leaderboard, nightsAtLeast, topTied } from '@legity/core/stats'
 import { useGroup } from '@legity/data/group'
 import type { BlackoutState } from '@legity/core/blackout'
 import { useGroupNights, useMyNights, useProfile, useRoster } from '@legity/data/queries'
@@ -44,6 +44,7 @@ export const DayPage = memo(function DayPage({ date, today, blackout }: { date: 
   const [syncing, setSyncing] = useState<'sync' | 'backfill' | null>(null)
   const [syncError, setSyncError] = useState<unknown>(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const [autoSyncing, setAutoSyncing] = useState(isSyncing)
   useEffect(() => onSyncing(setAutoSyncing), [])
 
@@ -101,9 +102,12 @@ export const DayPage = memo(function DayPage({ date, today, blackout }: { date: 
   const leader = ranked[0]
   const dayRanked = leaderboard(members, weekNights.data ?? [], 'duration', date, date).filter((r) => r.avg != null)
   const myDayRank = dayRanked.findIndex((r) => r.user_id === uid)
-  const dayRows = dayRanked.slice(0, 3)
+  const dayRows = showAll ? dayRanked : dayRanked.slice(0, 3)
+  // The short list is the top three plus me, so there is only something to expand when that leaves someone out.
+  const canExpand = dayRanked.length > (myDayRank >= 3 ? 4 : 3)
+  const ExpandIcon = showAll ? ChevronUp : ChevronDown
   const medal = [c.gold, c.silver, c.bronze]
-  const longNights = nightsAtLeast(members, weekNights.data ?? [], LONG_SLEEP_MIN, week.start, week.end)[0]
+  const longNights = topTied(nightsAtLeast(members, weekNights.data ?? [], LONG_SLEEP_MIN, week.start, week.end))
 
   return (
     <Screen tabs embedded refreshing={refreshing} onRefresh={() => void refresh()}>
@@ -196,7 +200,7 @@ export const DayPage = memo(function DayPage({ date, today, blackout }: { date: 
             <>
               {dayRows.map((r, i) => (
                 <View key={r.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Text style={{ width: 20, color: medal[i], fontWeight: '700', fontSize: 16 }}>{i + 1}</Text>
+                  <Text style={{ width: 20, color: medal[i] ?? c.muted, fontWeight: '700', fontSize: 16 }}>{i + 1}</Text>
                   <T bold={r.user_id === uid} style={{ flex: 1 }} color={r.user_id === uid ? c.accent : undefined}>
                     {r.name}
                     {r.user_id === uid ? ' (you)' : ''}
@@ -210,6 +214,18 @@ export const DayPage = memo(function DayPage({ date, today, blackout }: { date: 
                   <T bold style={{ flex: 1 }} color={c.accent}>{dayRanked[myDayRank].name} (you)</T>
                   <T>{formatMetric('duration', dayRanked[myDayRank].avg!)}</T>
                 </View>
+              )}
+              {canExpand && (
+                <Pressable
+                  onPress={() => setShowAll(!showAll)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showAll }}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, marginTop: 2, opacity: pressed ? 0.6 : 1 })}
+                >
+                  <Text style={{ color: c.accent, fontSize: 13 }}>{showAll ? 'Show less' : 'Show all'}</Text>
+                  <ExpandIcon size={14} color={c.accent} />
+                </Pressable>
               )}
               {isToday && myDayRank < 0 && <T muted small>Sync last night to get on the board.</T>}
             </>
@@ -233,9 +249,9 @@ export const DayPage = memo(function DayPage({ date, today, blackout }: { date: 
               ) : (
                 thisWeek && <T muted>Sync a night to get on the board.</T>
               )}
-              {longNights && longNights.value > 0 && (
+              {longNights[0]?.value > 0 && (
                 <T muted small>
-                  Most 8h+ nights: {longNights.name} ({longNights.value})
+                  Most 8h+ nights: {joinNames(longNights.map((r) => r.name))} ({longNights[0].value})
                 </T>
               )}
             </View>
