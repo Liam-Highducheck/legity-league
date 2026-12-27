@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { BedDouble, Box, ChevronLeft, ChevronRight, Crown, Flame } from 'lucide-react-native'
 import { addDays, daysBetween, eachDay, formatDay, formatShortDay, todayISO } from '@legity/core/dates'
 import { dailyWinners } from '@legity/core/heat'
-import { formatMetric } from '@legity/core/format'
+import { formatMetric, joinNames } from '@legity/core/format'
 import { memberPath } from '@legity/core/links'
 import { podiumFor } from '@legity/core/league/podiums'
 import { DIVISION_LABELS } from '@legity/core/league/types'
@@ -13,11 +13,12 @@ import { PERIOD_LABELS, SCALES, SCALE_PERIOD, periodOffset, periodRange, type Pe
 import {
   LONG_SLEEP_MIN,
   METRIC_LABELS,
+  currentStreaks,
   leaderboard,
-  longestStreak,
   metricValue,
   mostBox,
   nightsAtLeast,
+  topTied,
   type Metric,
 } from '@legity/core/stats'
 import { useGroup } from '@legity/data/group'
@@ -128,8 +129,10 @@ export default function League() {
   const board = leaderboard(members, nights, metric, range.start, range.end)
   const withData = board.filter((r) => r.avg != null)
   const without = board.filter((r) => r.avg == null)
-  const long = nightsAtLeast(members, nights, LONG_SLEEP_MIN, range.start, range.end)[0]
-  const streak = longestStreak(members, nights, LONG_SLEEP_MIN, range.start, range.end)[0]
+  const long = topTied(nightsAtLeast(members, nights, LONG_SLEEP_MIN, range.start, range.end))
+  // Worked out from the whole history, so it carries over from one period to the next. Only shown while looking at a period that
+  // includes today: "current" says nothing about a past week.
+  const streak = base && range.end >= today ? topTied(currentStreaks(members, base.nights, LONG_SLEEP_MIN, base.asOf)) : []
   const box = mostBox(members, nights, metric, range.start, range.end)[0]
 
   // Day-by-day heat strip per person (only for periods short enough to read, up to a month).
@@ -252,16 +255,16 @@ export default function League() {
         )}
       </Card>
 
-      {(long?.value > 0 || streak?.value > 1 || box) && (
+      {(long[0]?.value > 0 || streak[0]?.value > 1 || box) && (
         <Card title="Highlights" gap={8}>
-          {long?.value > 0 && (
+          {long[0]?.value > 0 && (
             <Text style={{ color: c.text, fontSize: 16, lineHeight: 22 }}>
-              <BedDouble size={16} color={c.muted} /> Most 8h+ nights: <Text style={{ fontWeight: '600' }}>{long.name}</Text> ({long.value})
+              <BedDouble size={16} color={c.muted} /> Most 8h+ nights: <Text style={{ fontWeight: '600' }}>{joinNames(long.map((r) => r.name))}</Text> ({long[0].value})
             </Text>
           )}
-          {streak?.value > 1 && (
+          {streak[0]?.value > 1 && (
             <Text style={{ color: c.text, fontSize: 16, lineHeight: 22 }}>
-              <Flame size={16} color={c.gold} /> Longest 8h+ streak: <Text style={{ fontWeight: '600' }}>{streak.name}</Text> ({streak.value} in a row)
+              <Flame size={16} color={c.gold} /> Current 8h+ streak: <Text style={{ fontWeight: '600' }}>{joinNames(streak.map((r) => r.name))}</Text> ({streak[0].value} in a row)
             </Text>
           )}
           {box && (

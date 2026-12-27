@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addDays } from './dates.ts'
-import { extremeWindow, mostBox, stdDev, type StatsNight } from './stats.ts'
-import { formatSpread } from './format.ts'
+import { currentStreaks, extremeWindow, mostBox, stdDev, topTied, type StatsNight } from './stats.ts'
+import { formatSpread, joinNames } from './format.ts'
 
 const members = [
   { user_id: 'a', name: 'Alex' },
@@ -52,6 +52,44 @@ describe('mostBox', () => {
       n('a', '2026-10-05', 400), n('a', '2026-10-06', 500), n('a', '2026-10-07', 450),
     ]
     expect(mostBox(members, tied, 'duration', '2026-10-05', '2026-10-11').map((r) => r.name)).toEqual(['Alex', 'Bo'])
+  })
+})
+
+describe('currentStreaks', () => {
+  /** Consecutive nights ending on `end`. */
+  const run = (user: string, end: string, durs: number[]) => durs.map((d, i) => n(user, addDays(end, i - durs.length + 1), d))
+  const top = (nights: StatsNight[], today: string) => topTied(currentStreaks(members, nights, 480, today)).map((r) => [r.name, r.value])
+
+  it('prefers a shorter run that is still going over a longer one that ended', () => {
+    const nights = [...run('a', '2026-12-27', [500, 500, 500, 400]), ...run('b', '2026-12-27', [300, 300, 480, 490])]
+    expect(top(nights, '2026-12-27')).toEqual([['Bo', 2]])
+  })
+
+  it('carries across weeks, months and years', () => {
+    // 2027-01-04 is a Monday, the first day of a new week
+    expect(top(run('a', '2027-01-04', Array(20).fill(485)), '2027-01-04')).toEqual([['Alex', 20]])
+  })
+
+  it('keeps the run while tonight has not synced, but not after a missed night', () => {
+    const nights = run('a', '2026-12-26', [500, 500, 500])
+    expect(top(nights, '2026-12-27')).toEqual([['Alex', 3]])
+    expect(currentStreaks(members, nights, 480, '2026-12-28')[0].value).toBe(0)
+    const gap = [...run('a', '2026-12-24', [500, 500]), ...run('a', '2026-12-27', [500, 500])]
+    expect(top(gap, '2026-12-27')).toEqual([['Alex', 2]])
+  })
+
+  it('returns everyone who shares the longest run', () => {
+    const nights = [...run('c', '2026-12-27', [500, 500]), ...run('a', '2026-12-26', [500, 500]), ...run('b', '2026-12-27', [500])]
+    expect(top(nights, '2026-12-27')).toEqual([['Alex', 2], ['Cam', 2]])
+    expect(topTied([])).toEqual([])
+  })
+})
+
+describe('joinNames', () => {
+  it('reads as a list', () => {
+    expect(joinNames(['A'])).toBe('A')
+    expect(joinNames(['A', 'B'])).toBe('A and B')
+    expect(joinNames(['A', 'B', 'C'])).toBe('A, B and C')
   })
 })
 

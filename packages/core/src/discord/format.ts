@@ -1,5 +1,5 @@
 import { formatDayPlain } from '../dates.ts'
-import { formatPodiumValue } from '../format.ts'
+import { formatPodiumValue, joinNames } from '../format.ts'
 import { DIVISION_LABELS } from '../league/types.ts'
 import type { Podium } from '../league/podiums.ts'
 import { formatRecordValue, type Announcement, type Holder } from '../league/records.ts'
@@ -39,11 +39,6 @@ export function escapeMd(text: string): string {
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
-function joinNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? ''
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-}
 
 /** Splits lines into chunks no longer than `max` characters (a single over-long line gets its own chunk). */
 export function chunkLines(lines: string[], max: number): string[] {

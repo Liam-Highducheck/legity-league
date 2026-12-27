@@ -43,6 +43,12 @@ export function minutesToClock(min: number): string {
   return `${h12}:${String(m % 60).padStart(2, '0')}${suffix}`
 }
 
+/** "A", "A and B", "A, B and C". */
+export function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
 export function initials(name: string): string {
   return name.trim().slice(0, 1).toUpperCase() || '?'
 }

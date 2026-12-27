@@ -79,30 +79,37 @@ export function nightsAtLeast(
     .sort((a, b) => b.value - a.value)
 }
 
-export function longestStreak(
+/**
+ * Each member's unbroken run of nights of at least `minMinutes` that is still going on `today`, longest first.
+ * Pass the whole history, not one period: a run carries across weeks. Today's night may not have synced yet, so
+ * while it is missing the run counts up to yesterday; any other missing or short night ends it.
+ */
+export function currentStreaks(
   members: { user_id: string; name: string }[],
   nights: StatsNight[],
   minMinutes: number,
-  start: string,
-  end: string,
+  today: string,
 ): CountRow[] {
+  const byMember = new Map<string, Map<number, number>>()
+  for (const n of nights) {
+    let days = byMember.get(n.user_id)
+    if (!days) byMember.set(n.user_id, (days = new Map()))
+    days.set(dayNumFromISO(n.night_date), n.duration_min)
+  }
+  const last = dayNumFromISO(today)
   return members
     .map((m) => {
-      const days = nights
-        .filter((n) => n.user_id === m.user_id && n.night_date >= start && n.night_date <= end && n.duration_min >= minMinutes)
-        .map((n) => dayNumFromISO(n.night_date))
-        .sort((a, b) => a - b)
-      let best = 0
-      let run = 0
-      let prev = -Infinity
-      for (const d of days) {
-        run = d === prev + 1 ? run + 1 : 1
-        best = Math.max(best, run)
-        prev = d
-      }
-      return { user_id: m.user_id, name: m.name, value: best }
+      const days = byMember.get(m.user_id)
+      let value = 0
+      if (days) for (let d = days.has(last) ? last : last - 1; (days.get(d) ?? -1) >= minMinutes; d--) value++
+      return { user_id: m.user_id, name: m.name, value }
     })
-    .sort((a, b) => b.value - a.value)
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
+}
+
+/** Everyone sharing the top value of a list sorted highest first. */
+export function topTied<T extends { value: number }>(rows: T[]): T[] {
+  return rows.filter((r) => r.value === rows[0].value)
 }
 
 /** Population standard deviation (0 for fewer than two values). */
