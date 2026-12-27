@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { BedDouble, Box, ChevronLeft, ChevronRight, Crown, Flame } from 'lucide-react-native'
@@ -256,21 +256,30 @@ export default function League() {
       </Card>
 
       {(long[0]?.value > 0 || streak[0]?.value > 1 || box) && (
-        <Card title="Highlights" gap={8}>
+        <Card title="Highlights" gap={14}>
           {long[0]?.value > 0 && (
-            <Text style={{ color: c.text, fontSize: 16, lineHeight: 22 }}>
-              <BedDouble size={16} color={c.muted} /> Most 8h+ nights: <Text style={{ fontWeight: '600' }}>{joinNames(long.map((r) => r.name))}</Text> ({long[0].value})
-            </Text>
+            <Highlight
+              icon={<BedDouble size={18} color={c.accent} />}
+              label="Most 8h+ nights"
+              names={long.map((r) => r.name)}
+              value={`${long[0].value} night${long[0].value === 1 ? '' : 's'}`}
+            />
           )}
           {streak[0]?.value > 1 && (
-            <Text style={{ color: c.text, fontSize: 16, lineHeight: 22 }}>
-              <Flame size={16} color={c.gold} /> Current 8h+ streak: <Text style={{ fontWeight: '600' }}>{joinNames(streak.map((r) => r.name))}</Text> ({streak[0].value} in a row)
-            </Text>
+            <Highlight
+              icon={<Flame size={18} color={c.gold} />}
+              label="Current 8h+ streak"
+              names={streak.map((r) => r.name)}
+              value={`${streak[0].value} in a row`}
+            />
           )}
           {box && (
-            <Text style={{ color: c.text, fontSize: 16, lineHeight: 22 }}>
-              <Box size={16} color={c.muted} /> Most BOX {kindLabel}: <Text style={{ fontWeight: '600' }}>{box.name}</Text> ({formatMetric(metric, box.min)} – {formatMetric(metric, box.max)})
-            </Text>
+            <Highlight
+              icon={<Box size={18} color={c.teal} />}
+              label="Most BOX"
+              names={[box.name]}
+              value={`${formatMetric(metric, box.min)} – ${formatMetric(metric, box.max)}`}
+            />
           )}
         </Card>
       )}
@@ -289,5 +298,19 @@ export default function League() {
         </Card>
       )}
     </Screen>
+  )
+}
+
+/** One highlight: what it is, who holds it (everyone, on a tie), and their number on the right. */
+function Highlight({ icon, label, names, value }: { icon: ReactNode; label: string; names: string[]; value: string }) {
+  return (
+    <Row>
+      {icon}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T muted small>{label}</T>
+        <T bold>{joinNames(names)}</T>
+      </View>
+      <Value style={{ fontSize: 15 }}>{value}</Value>
+    </Row>
   )
 }
